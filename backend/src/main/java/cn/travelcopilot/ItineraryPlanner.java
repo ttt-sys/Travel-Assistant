@@ -124,7 +124,7 @@ public class ItineraryPlanner {
                     new Plan(
                             "plan-" + i,
                             i == 0 ? "经济优先" : "住宿舒适",
-                            i == 0 ? "采用较低房价，保留预算用于市内交通和餐饮。" : "使用较高标准房型，住宿仍在每晚 400 元差标以内。",
+                            i == 0 ? "采用较低房价，保留预算用于市内交通和餐饮。" : "使用较高标准房型，具体合规情况以当前组织制度校验为准。",
                             offers,
                             total,
                             violations.isEmpty(),

@@ -133,7 +133,7 @@ public class AgentToolRegistry {
             case "read_policy" ->
                     result(
                             new Policy("CNY", HOTEL_LIMIT_CENTS, "SECOND_CLASS"),
-                            "已读取演示差标：二等座，酒店每晚不超过 400 元");
+                            "已读取基础演示差标；保存、选择和提交时按组织现行制度复核");
             case "search_transport" ->
                     result(new TransportQuotes(transportOptions(request)), "已查到 3 组模拟往返交通报价");
             case "search_hotels" -> searchHotels(request);

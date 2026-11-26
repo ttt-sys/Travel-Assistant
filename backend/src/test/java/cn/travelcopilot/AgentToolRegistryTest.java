@@ -311,7 +311,7 @@ class AgentToolRegistryTest {
         trip.organizationId = employee.organizationId();
         trip.request = request;
         TripService readBoundary =
-                new TripService(null, null, null) {
+                new TripService(null, null, null, null) {
                     @Override
                     public Trip get(Actor actor, String id) {
                         BusinessException.require(

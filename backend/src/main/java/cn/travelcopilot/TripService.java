@@ -20,12 +20,17 @@ public class TripService {
     private final TripRepository repository;
     private final TransactionTemplate transaction;
     private final ItineraryPlanner planner;
+    private final PolicyRules policies;
 
     public TripService(
-            TripRepository repository, TransactionTemplate transaction, ItineraryPlanner planner) {
+            TripRepository repository,
+            TransactionTemplate transaction,
+            ItineraryPlanner planner,
+            PolicyRules policies) {
         this.repository = repository;
         this.transaction = transaction;
         this.planner = planner;
+        this.policies = policies;
     }
 
     public List<Trip> list(Actor actor, int page) {
@@ -33,8 +38,41 @@ public class TripService {
         return repository.list(actor, page);
     }
 
+    /** 草稿展示当前制度校验，已提交方案展示冻结结果；此读取不改写历史报价。 */
     public Trip get(Actor actor, String id) {
-        return repository.get(id, actor, false);
+        return transaction.execute(
+                tx -> {
+                    Trip trip = repository.get(id, actor, false);
+                    if (trip.status == Status.DRAFT || trip.status == Status.REJECTED)
+                        trip.plans =
+                                trip.plans.stream()
+                                        .map(plan -> policies.apply(actor, trip, plan))
+                                        .toList();
+                    else if (trip.approvedPlan != null) {
+                        var saved = policies.saved(trip);
+                        if (saved != null) {
+                            Plan approved = trip.approvedPlan;
+                            trip.approvedPlan =
+                                    new Plan(
+                                            approved.id(),
+                                            approved.title(),
+                                            approved.reason(),
+                                            approved.offers(),
+                                            approved.totalCents(),
+                                            saved.compliant(),
+                                            saved.violations());
+                            trip.plans =
+                                    trip.plans.stream()
+                                            .map(
+                                                    plan ->
+                                                            plan.id().equals(approved.id())
+                                                                    ? trip.approvedPlan
+                                                                    : plan)
+                                            .toList();
+                        }
+                    }
+                    return trip;
+                });
     }
 
     /** 创建员工本人申请，返回持久化后的草稿；预算单位为分。 */
@@ -116,7 +154,8 @@ public class TripService {
                 tx -> {
                     Trip trip = locked(actor, id, version);
                     state(trip, Status.DRAFT, Status.REJECTED);
-                    trip.plans = plans;
+                    trip.plans =
+                            plans.stream().map(plan -> policies.apply(actor, trip, plan)).toList();
                     trip.planRevision = trip.version + 1;
                     trip.selectedPlanId = null;
                     trip.status = Status.DRAFT;
@@ -153,7 +192,8 @@ public class TripService {
                 tx -> {
                     Trip trip = locked(actor, id, version);
                     state(trip, Status.DRAFT, Status.REJECTED);
-                    trip.plans = List.copyOf(plans);
+                    trip.plans =
+                            plans.stream().map(plan -> policies.apply(actor, trip, plan)).toList();
                     trip.planRevision = trip.version + 1;
                     trip.selectedPlanId = null;
                     trip.approvedPlan = null;
@@ -186,7 +226,12 @@ public class TripService {
                                             () ->
                                                     new BusinessException(
                                                             400, "INVALID_PLAN", "方案不存在"));
-                    require(plan.compliant(), 422, "POLICY_VIOLATION", "方案超过预算，请修改预算后重新规划");
+                    Plan checked = policies.apply(actor, trip, plan);
+                    require(
+                            checked.compliant(),
+                            422,
+                            "POLICY_VIOLATION",
+                            String.join("；", checked.violations()));
                     trip.selectedPlanId = plan.id();
                     event(trip, actor, "选择方案", plan.title());
                     repository.save(trip);
@@ -209,11 +254,8 @@ public class TripService {
                                             () ->
                                                     new BusinessException(
                                                             422, "PLAN_REQUIRED", "请先生成并选择行程方案"));
-                    require(
-                            plan.compliant() && plan.totalCents() <= trip.request.budgetCents(),
-                            422,
-                            "POLICY_VIOLATION",
-                            "方案不符合预算");
+                    plan = policies.apply(actor, trip, plan);
+                    policies.freeze(actor, trip, plan);
                     trip.approvedPlan = plan;
                     trip.status = Status.SUBMITTED;
                     event(trip, actor, "提交审批", "已锁定行程与价格快照");

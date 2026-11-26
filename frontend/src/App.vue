@@ -162,6 +162,7 @@ onMounted(async () => {
       <RouterLink v-if="user.role === 'EMPLOYEE'" to="/assistant" class="nav-item assistant-nav"
         >对话式差旅助手</RouterLink
       >
+      <RouterLink to="/knowledge" class="nav-item assistant-nav">差旅政策知识库</RouterLink>
       <div class="sidebar-guide">
         <el-icon><CircleCheck /></el-icon><strong>流程始终可追溯</strong>
         <p>行程、审批、预订与费用<br />共同保存在一张差旅单中。</p>
@@ -188,8 +189,10 @@ onMounted(async () => {
           }}<span class="divider">|</span>模拟供应商
         </div>
       </header>
-      <nav v-if="user.role === 'EMPLOYEE'" class="mobile-workspace-nav" aria-label="工作空间">
-        <RouterLink to="/">我的差旅</RouterLink><RouterLink to="/assistant">差旅助手</RouterLink>
+      <nav class="mobile-workspace-nav" aria-label="工作空间">
+        <RouterLink to="/">工作台</RouterLink
+        ><RouterLink v-if="user.role === 'EMPLOYEE'" to="/assistant">差旅助手</RouterLink
+        ><RouterLink to="/knowledge">政策知识库</RouterLink>
       </nav>
       <main class="main-content"><RouterView :key="`${user.id}-${$route.fullPath}`" /></main>
     </section>
@@ -216,6 +219,21 @@ onMounted(async () => {
   display: none;
 }
 @media (max-width: 760px) {
+  .topbar {
+    height: auto;
+    min-height: 66px;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 12px 20px;
+  }
+  .organization-context {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .environment {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
   .mobile-workspace-nav {
     display: flex;
     gap: 8px;

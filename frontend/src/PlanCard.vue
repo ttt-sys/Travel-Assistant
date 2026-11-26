@@ -14,7 +14,7 @@ defineEmits<{ select: [id: string] }>()
         <h3>{{ plan.title }}</h3>
       </div>
       <span :class="['compliance', { invalid: !plan.compliant }]">{{
-        plan.compliant ? '符合差标' : '超过预算'
+        plan.compliant ? '符合差标' : '不符合差标'
       }}</span>
     </div>
     <p class="plan-reason">{{ plan.reason }}</p>

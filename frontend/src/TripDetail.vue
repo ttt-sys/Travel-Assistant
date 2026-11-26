@@ -17,6 +17,7 @@ import { api, user } from './api'
 import { money, dateTime, statusNames, type Trip, type ExpenseLine } from './types'
 import { departureNames, priceNames } from './conversation'
 import PlanCard from './PlanCard.vue'
+import TripPolicyPanel from './TripPolicyPanel.vue'
 import ExpenseEditor from './ExpenseEditor.vue'
 import AgentRunPanel from './AgentRunPanel.vue'
 import FulfillmentPanel from './FulfillmentPanel.vue'
@@ -270,6 +271,7 @@ onMounted(load)
                   在规划任务中生成并确认保存候选，再选择适合的方案。<br />经理审批后，才能进入模拟预订。
                 </p>
               </div>
+              <TripPolicyPanel :trip-id="trip.id" :version="trip.version" :plans="trip.plans" />
               <div v-if="trip.planning?.steps" class="planning-record">
                 <span>规划记录</span
                 ><span v-for="item in trip.planning.steps" :key="item"

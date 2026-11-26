@@ -174,7 +174,7 @@ onMounted(load)
     </div>
   </section>
   <div class="policy-strip">
-    <strong>本地演示规则</strong><span>高铁二等座</span><span>酒店 ≤ ¥400 / 晚</span
+    <strong>基础差标（未配置制度时）</strong><span>高铁二等座</span><span>酒店 ≤ ¥400 / 晚</span
     ><span>总费用不超申请预算</span><span>预订与报销不产生真实资金流转</span>
   </div>
 </template>

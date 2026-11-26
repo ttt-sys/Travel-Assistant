@@ -123,3 +123,19 @@ DEMO 选择器没有调用外部大模型，工具确实在本地执行并持久
 证据：`.run/phase4-h2-final.log`、`.run/phase4-mysql.log`、`.run/phase4-reports-h2/`、`.run/phase4-reports-mysql/`、`.run/phase4-live.log`、`.run/fulfillment-verification.json`、`.run/fulfillment-interrupted.json`。
 源码/数据库改动前备份：`.backups/phase4-baseline-20261126/`。
 演示边界、补偿策略与存储限制见[PHASE4.md](PHASE4.md)，没有接入真实模型、真实供应商、支付、OCR/验真、外部对象存储或消息队列。
+
+## 第5阶段最终验证（2026-11-26）
+
+- H2 配置全量 152 项、MySQL 配置全量 152 项，均 0 失败、错误、跳过。数据库工作流测试使用对应测试库；纯逻辑、本地 HTTP 与独立 H2 迁移测试也包含在总数中，不代表全部测试访问 MySQL。
+- 新增 KnowledgeWorkflowTest 45 项，包含 30 条标注问答，以及版本发布/撤回、旧引用失效、原文件字节、组织/部门权限、冲突拒答、并发发布、陈旧页面、规则快照、提示注入、上传校验及长段重叠分块。
+- Vue 类型检查、生产构建和原有 6 项前端任务协议测试通过。仍有主包超过 500kB 的构建提示，未宣称已完成拆包优化。
+- 实际 MySQL HTTP 流程通过：上传/发布 300 元酒店制度→带版本及段落引用问答→388 元方案不合规→选择 288 元方案→发布 250 元新版本后提交被拦截→旧答案失效→撤回/恢复 v1→审批→独立模拟供应商分项预订→凭证上传→报销审核归档。
+- 验收申请为 `bb7e5f2a-2a8d-4acd-9c4b-206d7a1701bb`。实际停止并重启应用与 MySQL 后，制度索引、原文件字节、已保存问答、申请版本及冻结引用的 `--verify-existing` 检查通过；第1–4阶段历史记录检查也通过。
+- 既有 MySQL V7→V8 迁移成功，历史 V1–V7 文件未改。H2 完成独立测试库迁移及全量回归；本阶段未对原 H2 演示文件执行原地升级。
+- 浏览器实测管理员上传、索引就绪、发布确认、撤回、重新发布；员工问答、原文展开、无依据拒答及刷新恢复；已归档申请显示冻结制度版本与违规方案原因。表单缺文件时保留输入并提示错误。桌面与 390×844 窄屏检查通过，无页面级横向溢出，新操作控件至少 44px，未捕获到 console error。
+- 收尾修复手机顶部组织信息拥挤、表单默认选项提示、旧答案异步恢复覆盖输入，以及方案依据显示内部 ID 的问题。进程管理在无法读取进程路径时保留记录并报错，已通过 PowerShell 语法/BOM 及该保护分支验证。
+- 实际差异、Java 格式、所改 Vue/TS 格式及 `git diff --check` 已检查。测试数据库、运行日志、备份及构建产物不提交。
+
+证据：`.run/phase5-h2.log`、`.run/phase5-mysql.log`、`.run/phase5-reports-h2/`、`.run/phase5-reports-mysql/`、`.run/phase5-ui-final.log`、`.run/phase5-live.log`、`.run/knowledge-verification.json`。开发前源码及数据库备份在 `.backups/phase5-baseline-20261126/`。
+
+实现边界见 [PHASE5.md](PHASE5.md)：当前支持 UTF-8 TXT/Markdown，采用持久化词法特征向量与原文摘录的 DEMO 检索增强问答；未接外部大模型、神经向量模型、Milvus、PDF/OCR，也没有生产规模性能或通用问答准确率结论。

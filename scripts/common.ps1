@@ -40,6 +40,8 @@ function Get-OwnedProcess([string] $Name) {
     $record = Get-Content -Raw -LiteralPath $recordPath | ConvertFrom-Json
     if ($record.project -ne $ProjectRoot) { throw '进程记录不属于当前项目，拒绝操作。' }
     $ownedProcess = Get-Process -Id $record.pid -ErrorAction SilentlyContinue
+    # 受限环境可能返回进程但隐藏 Path。不能把“无法核验”当作“已退出”，否则 stop 会丢失管理记录。
+    if ($ownedProcess -and -not $ownedProcess.Path) { throw "无法读取 $Name 进程路径，请在有进程查询权限的终端重试；已保留进程记录。" }
     # PowerShell 7 会把 JSON ISO 日期自动解析为 DateTime，5.1 保留字符串，统一按 UTC ticks 比较。
     $recordStartedAt = ([datetime]$record.startedAt).ToUniversalTime()
     if ($ownedProcess -and $ownedProcess.StartTime.ToUniversalTime().Ticks -eq $recordStartedAt.Ticks -and $ownedProcess.Path -eq $record.executable) { return $ownedProcess }
