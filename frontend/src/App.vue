@@ -1,0 +1,239 @@
+<script setup lang="ts">
+import { onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
+import { Position, Tickets, SwitchButton, Right, CircleCheck } from '@element-plus/icons-vue'
+import { api, login, logout, user } from './api'
+import { roleNames, type Actor } from './types'
+
+const router = useRouter()
+const username = ref('employee')
+const organizationCode = ref('demo')
+const password = ref('Travel@2026')
+const busy = ref(false)
+const checking = ref(true)
+const error = ref('')
+const aiMode = ref('DEMO')
+const roles = [
+  { id: 'employee', label: '出行员工', text: '申请、规划与报销' },
+  { id: 'manager', label: '审批经理', text: '审核行程与预算' },
+  { id: 'finance', label: '财务审核', text: '核对费用与票据' },
+  { id: 'admin', label: '组织管理员', text: '查看部门与成员' },
+]
+function demoUsername(id: string) {
+  return organizationCode.value === 'partner' ? id + '_b' : id
+}
+function changeOrganization() {
+  username.value = demoUsername('employee')
+  error.value = ''
+}
+async function loadConfig() {
+  const config = await api<{ aiMode: string }>('/config')
+  aiMode.value = config.aiMode
+}
+async function signIn() {
+  busy.value = true
+  error.value = ''
+  try {
+    await login(username.value, password.value, organizationCode.value)
+    await loadConfig()
+    await router.push('/')
+  } catch (e) {
+    error.value = (e as Error).message
+  } finally {
+    busy.value = false
+  }
+}
+async function signOut() {
+  try {
+    await logout()
+    await router.push('/')
+  } catch (e) {
+    ElMessage.error((e as Error).message)
+  }
+}
+onMounted(async () => {
+  try {
+    if (sessionStorage.getItem('travel-token')) {
+      user.value = await api<Actor>('/auth/me')
+      await loadConfig()
+    }
+  } catch (e) {
+    error.value = (e as Error).message
+  } finally {
+    checking.value = false
+  }
+})
+</script>
+
+<template>
+  <div v-if="checking" class="loading-screen" role="status">正在恢复工作台…</div>
+  <div v-else-if="!user" class="login-layout">
+    <section class="login-story">
+      <div class="brand">
+        <el-icon :size="25"><Position /></el-icon><span>行知差旅<small>TRAVEL COPILOT</small></span>
+      </div>
+      <div class="story-main">
+        <p class="eyebrow">让每一次出行，有据可循</p>
+        <h1>从出发的想法，<br />到费用的归档。</h1>
+        <p>在一个工作台里，完成行程规划、<br />预算审批、模拟预订与报销审核。</p>
+        <div class="route-illustration">
+          <span>申请出行</span><i></i><span>规划行程</span><i></i><span>完成归档</span>
+        </div>
+      </div>
+      <p class="story-foot">Java + Vue · 本地演示项目</p>
+    </section>
+    <main class="login-main">
+      <div class="login-box">
+        <p class="eyebrow teal">WORKSPACE</p>
+        <h2>进入差旅工作台</h2>
+        <p class="muted">选择演示身份，体验完整业务流程。</p>
+        <label class="field-label" for="organization">所属组织</label>
+        <el-select
+          id="organization"
+          v-model="organizationCode"
+          size="large"
+          @change="changeOrganization"
+          aria-label="所属组织"
+        >
+          <el-option label="行知科技（演示组织）" value="demo" />
+          <el-option label="远川科技（隔离演示）" value="partner" />
+        </el-select>
+        <div class="role-picker organization-roles">
+          <button
+            v-for="role in roles"
+            :key="role.id"
+            type="button"
+            :class="{ selected: username === demoUsername(role.id) }"
+            @click="username = demoUsername(role.id)"
+            :aria-pressed="username === demoUsername(role.id)"
+          >
+            <strong>{{ role.label }}</strong
+            ><small>{{ role.text }}</small>
+          </button>
+        </div>
+        <el-alert v-if="error" :title="error" type="error" :closable="false" show-icon class="mb" />
+        <form @submit.prevent="signIn">
+          <label class="field-label" for="username">登录账号</label
+          ><el-input id="username" v-model="username" autocomplete="username" size="large" />
+          <label class="field-label" for="password">密码</label
+          ><el-input
+            id="password"
+            v-model="password"
+            type="password"
+            show-password
+            autocomplete="current-password"
+            size="large"
+          />
+          <el-button
+            native-type="submit"
+            type="primary"
+            size="large"
+            :loading="busy"
+            class="login-submit"
+            >进入工作台<el-icon><Right /></el-icon
+          ></el-button>
+        </form>
+        <p class="login-note">
+          演示密码 <code>Travel@2026</code><br />预订仅生成模拟订单，不出票、不扣款。
+        </p>
+      </div>
+    </main>
+  </div>
+  <div v-else class="app-shell">
+    <aside class="sidebar">
+      <RouterLink to="/" class="brand"
+        ><el-icon :size="24"><Position /></el-icon
+        ><span>行知差旅<small>TRAVEL COPILOT</small></span></RouterLink
+      >
+      <div class="nav-label">工作空间</div>
+      <RouterLink to="/" class="nav-item"
+        ><el-icon><Tickets /></el-icon
+        >{{
+          user.role === 'ADMIN'
+            ? '组织管理'
+            : user.role === 'EMPLOYEE'
+              ? '我的差旅'
+              : user.role === 'MANAGER'
+                ? '审批中心'
+                : '报销审核'
+        }}</RouterLink
+      >
+      <RouterLink v-if="user.role === 'EMPLOYEE'" to="/assistant" class="nav-item assistant-nav"
+        >对话式差旅助手</RouterLink
+      >
+      <div class="sidebar-guide">
+        <el-icon><CircleCheck /></el-icon><strong>流程始终可追溯</strong>
+        <p>行程、审批、预订与费用<br />共同保存在一张差旅单中。</p>
+      </div>
+      <div class="sidebar-bottom">
+        <span class="avatar">{{ user.name.slice(-2) }}</span>
+        <div>
+          <strong>{{ user.name }}</strong
+          ><small>{{ roleNames[user.role] }}</small>
+        </div>
+        <el-button text circle @click="signOut" aria-label="退出登录"
+          ><el-icon><SwitchButton /></el-icon
+        ></el-button>
+      </div>
+    </aside>
+    <section class="workspace">
+      <header class="topbar">
+        <div class="organization-context">
+          <strong>{{ user.organizationName }}</strong>
+          <small>{{ user.departmentName }} · {{ roleNames[user.role] }}</small>
+        </div>
+        <div class="environment">
+          <span class="status-dot"></span>{{ aiMode === 'LIVE' ? '真实模型模式' : '演示规划模式'
+          }}<span class="divider">|</span>模拟供应商
+        </div>
+      </header>
+      <nav v-if="user.role === 'EMPLOYEE'" class="mobile-workspace-nav" aria-label="工作空间">
+        <RouterLink to="/">我的差旅</RouterLink><RouterLink to="/assistant">差旅助手</RouterLink>
+      </nav>
+      <main class="main-content"><RouterView :key="`${user.id}-${$route.fullPath}`" /></main>
+    </section>
+  </div>
+</template>
+
+<style scoped>
+.sidebar .nav-item {
+  background: transparent;
+  color: #c5d9d3;
+}
+.sidebar .nav-item.router-link-exact-active {
+  background: #285154;
+  color: #fff;
+}
+.sidebar .nav-item:focus-visible {
+  outline: 2px solid #c5d9d3;
+  outline-offset: 2px;
+}
+.assistant-nav {
+  margin-top: 8px;
+}
+.mobile-workspace-nav {
+  display: none;
+}
+@media (max-width: 760px) {
+  .mobile-workspace-nav {
+    display: flex;
+    gap: 8px;
+    padding: 0 16px;
+    background: #fff;
+    border-bottom: 1px solid var(--line);
+  }
+  .mobile-workspace-nav a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 12px;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .mobile-workspace-nav a.router-link-exact-active {
+    color: var(--accent);
+    border-bottom: 2px solid var(--accent);
+  }
+}
+</style>

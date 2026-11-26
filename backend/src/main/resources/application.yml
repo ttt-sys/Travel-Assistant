@@ -1,0 +1,41 @@
+server:
+  address: 127.0.0.1
+  port: ${PORT:8096}
+spring:
+  task:
+    scheduling:
+      pool:
+        size: 2
+  datasource:
+    url: ${DB_URL:jdbc:h2:file:./data/travel;MODE=MySQL;DB_CLOSE_ON_EXIT=FALSE}
+    username: ${DB_USERNAME:sa}
+    password: ${DB_PASSWORD:}
+  flyway:
+    locations: classpath:db/migration,classpath:db/common
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+travel:
+  supplier:
+    url: ${SUPPLIER_URL:http://127.0.0.1:8097}
+  fulfillment:
+    worker-enabled: ${FULFILLMENT_WORKER_ENABLED:true}
+  ai:
+    mode: ${AI_MODE:DEMO}
+    base-url: ${AI_BASE_URL:https://api.openai.com/v1}
+    api-key: ${AI_API_KEY:}
+    model: ${AI_MODEL:}
+    conversation-timeout-ms: ${AI_CONVERSATION_TIMEOUT_MS:45000}
+  agent:
+    worker-enabled: ${AGENT_WORKER_ENABLED:true}
+    max-steps: ${AGENT_MAX_STEPS:8}
+    max-decisions: ${AGENT_MAX_DECISIONS:18}
+    attempt-timeout-ms: ${AGENT_ATTEMPT_TIMEOUT_MS:60000}
+    step-timeout-ms: ${AGENT_STEP_TIMEOUT_MS:5000}
+logging:
+  level:
+    cn.travelcopilot: INFO

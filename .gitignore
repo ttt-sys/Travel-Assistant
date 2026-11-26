@@ -1,0 +1,11 @@
+backend/target/
+backend/data/
+frontend/node_modules/
+frontend/dist/
+.tools/
+.run/
+.env
+*.log
+*.tsbuildinfo
+.backups/
+infra/.env
