@@ -139,3 +139,20 @@ DEMO 选择器没有调用外部大模型，工具确实在本地执行并持久
 证据：`.run/phase5-h2.log`、`.run/phase5-mysql.log`、`.run/phase5-reports-h2/`、`.run/phase5-reports-mysql/`、`.run/phase5-ui-final.log`、`.run/phase5-live.log`、`.run/knowledge-verification.json`。开发前源码及数据库备份在 `.backups/phase5-baseline-20261126/`。
 
 实现边界见 [PHASE5.md](PHASE5.md)：当前支持 UTF-8 TXT/Markdown，采用持久化词法特征向量与原文摘录的 DEMO 检索增强问答；未接外部大模型、神经向量模型、Milvus、PDF/OCR，也没有生产规模性能或通用问答准确率结论。
+
+## 第6阶段最终验证（2026-11-27）
+
+- H2 配置全量 178 项、MySQL 配置全量 178 项，均 0 失败、错误、跳过。新增 CoordinationWorkflowTest 26 项；原 152 项保留。总数包括数据库工作流、纯逻辑、本地 HTTP 契约及独立 H2 迁移测试，不表示全部访问 MySQL。
+- 新用例覆盖 L1/L2/L3 演示路由、歧义追问、父子依赖、候选确认幂等、已审批申请变更新草稿、经理/财务只读辅助、跨组织/用户隔离、伪造字段、并发幂等、取消、失败传播、超时、旧版本、恢复成功节点、非法报价、局部重规划、无剩余候选回滚及多入口候选保存冲突。
+- Vue 类型检查和最终生产构建通过，原有 6 项前端任务协议检查通过。仍有主包超过 500kB 的既有提示，未作性能结论。
+- 实际 MySQL HTTP 闭环通过：查状态→协作规划及制度核对→排除酒店并复用查询→人工确认候选→经理辅助及正式审批→独立供应商分项预订→凭证上传→员工/财务报销辅助→财务归档→修改出发时段和价格偏好创建新草稿。原归档申请版本不变，新候选仍等待本人确认。
+- 实际归档申请：3ec17f15-681e-43a1-8743-f8a948e702d0。记录在 .run/coordination-verification.json。--verify-existing 在后端重启后通过，父子身份、计划修订、原审批/报销及等待确认的新申请保持一致。
+- 实际捕获规划子任务 RUNNING 且已有 2–4 个成功检查点后停止本项目后端，再启动。相同主任务、子任务和节点 ID 继续完成，已成功步骤对象逐项相同，申请未自动保存候选。修复启动脚本路径问题后又按原脚本重做一次并通过。准备/恢复脚本：scripts/verify-coordination-restart.mjs；本机证据 .run/coordination-interrupted.json。该测试没有停止 MySQL 或供应商进程。
+- 重启后第1–5阶段各自 --verify-existing 全部通过。既有 MySQL 已升至 V9，历史 V1–V8 未改；H2 本阶段只验证独立测试库迁移，未原地升级旧演示文件。
+- 浏览器实际走通分派、等待状态、排除报价追加核对、人工保存弹窗和刷新恢复。检查 1366×900 桌面及 390×844 窄屏，窄屏可用内容宽375px、文档宽375px，无页面横向溢出；执行限额、制度依据和历史节点可查看，临时视口已重置。最终复验未捕获 console error。
+- 页面验收发现并修复重规划后旧报价勾选残留；最终构建复验显示剩余报价均未勾选，重复排除按钮禁用。进程管理修复混合斜杠路径比较，仍同时验证项目、PID、开始时间和完整可执行路径；三个服务身份及重复启动、真实停止/重启通过，PowerShell 语法通过。
+- Java、所改 Vue/TS 格式与实际差异已检查。备份、密钥、本机配置、数据库、日志、依赖和构建产物不提交。
+
+测试证据：.run/phase6-h2-final.log、.run/phase6-mysql.log、.run/phase6-reports-h2/、.run/phase6-reports-mysql/、.run/phase6-ui-final.log、.run/phase6-live.log。开发前源码及 MySQL 备份：.backups/phase6-baseline-20261127/。
+
+当前为确定性 DEMO 路由与真实本地持久化执行，不调用外部模型；没有完成 AgentScope、真实 ReAct 模型循环、轻量 LLM 或付费模型计量联调。库存反馈由用户显式选择演示，审批/财务仍由人授权。实现和面试讲解见 [PHASE6.md](PHASE6.md)。

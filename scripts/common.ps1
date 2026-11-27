@@ -30,7 +30,7 @@ function Assert-NativeSuccess([string] $Description) {
 function Save-ProcessRecord([string] $Name, [System.Diagnostics.Process] $Process, [string] $Executable) {
     $Process.Refresh()
     # 刚创建的进程模块信息可能尚不可读，因此保存启动时已解析的可执行路径。
-    @{ pid=$Process.Id; startedAt=$Process.StartTime.ToUniversalTime().ToString('o'); executable=$Executable; project=$ProjectRoot } |
+    @{ pid=$Process.Id; startedAt=$Process.StartTime.ToUniversalTime().ToString('o'); executable=[System.IO.Path]::GetFullPath($Executable); project=$ProjectRoot } |
         ConvertTo-Json | Set-Content -LiteralPath (Join-Path $RunDirectory "$Name.json") -Encoding UTF8
 }
 
@@ -43,7 +43,8 @@ function Get-OwnedProcess([string] $Name) {
     # 受限环境可能返回进程但隐藏 Path。不能把“无法核验”当作“已退出”，否则 stop 会丢失管理记录。
     if ($ownedProcess -and -not $ownedProcess.Path) { throw "无法读取 $Name 进程路径，请在有进程查询权限的终端重试；已保留进程记录。" }
     # PowerShell 7 会把 JSON ISO 日期自动解析为 DateTime，5.1 保留字符串，统一按 UTC ticks 比较。
+    # Windows 接受混合斜杠；规范化后仍同时核对 PID、创建时间和完整可执行路径。
     $recordStartedAt = ([datetime]$record.startedAt).ToUniversalTime()
-    if ($ownedProcess -and $ownedProcess.StartTime.ToUniversalTime().Ticks -eq $recordStartedAt.Ticks -and $ownedProcess.Path -eq $record.executable) { return $ownedProcess }
+    if ($ownedProcess -and $ownedProcess.StartTime.ToUniversalTime().Ticks -eq $recordStartedAt.Ticks -and [System.IO.Path]::GetFullPath($ownedProcess.Path) -eq [System.IO.Path]::GetFullPath($record.executable)) { return $ownedProcess }
     return $null
 }

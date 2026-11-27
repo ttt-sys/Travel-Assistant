@@ -202,16 +202,33 @@ public class AgentRunService {
 
     /** 人工确认后保存候选；先查副作用回执，申请、回执和成功事件在同一数据库事务提交。 */
     public RunView confirm(Actor actor, String id) {
+        return confirmSubset(actor, id, null);
+    }
+
+    /** 协作入口只允许从真实查询结果选择子集；空集合和伪造候选拒绝，沿用原子写回执。 */
+    RunView confirmSubset(Actor actor, String id, List<String> planIds) {
         TripService.role(actor, Role.EMPLOYEE);
         return transaction.execute(
                 tx -> {
                     Checkpoint run = repository.get(actor, id, true);
-                    if (repository.effectVersion(run) != null) return run.view();
+                    if (repository.effectVersion(run) != null) {
+                        require(
+                                planIds == null
+                                        || run.plans.stream()
+                                                .map(Plan::id)
+                                                .toList()
+                                                .equals(planIds),
+                                409,
+                                "CONFIRMED_PLANS_CHANGED",
+                                "其他入口已保存不同候选，请刷新申请");
+                        return run.view();
+                    }
                     require(
                             run.status == RunStatus.WAITING_USER,
                             409,
                             "TASK_STATE",
                             "请等待候选方案生成后再确认");
+                    run.plans = selectedPlans(run, planIds);
                     Trip saved =
                             trips.saveAgentPlans(actor, run.tripId, run.tripVersion, run.plans);
                     repository.recordEffect(run, saved.version);
@@ -406,6 +423,23 @@ public class AgentRunService {
                 409,
                 "IDEMPOTENCY_CONFLICT",
                 "同一请求标识不能用于不同申请或版本");
+    }
+
+    private List<Plan> selectedPlans(Checkpoint run, List<String> planIds) {
+        if (planIds == null) return run.plans;
+        require(
+                !planIds.isEmpty()
+                        && planIds.size() <= run.plans.size()
+                        && planIds.stream().distinct().count() == planIds.size()
+                        && planIds.stream()
+                                .allMatch(
+                                        id ->
+                                                run.plans.stream()
+                                                        .anyMatch(plan -> plan.id().equals(id))),
+                422,
+                "INVALID_PLANS",
+                "只能确认任务生成的非空候选子集");
+        return run.plans.stream().filter(plan -> planIds.contains(plan.id())).toList();
     }
 
     @PreDestroy

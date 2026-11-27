@@ -18,6 +18,7 @@ import { money, dateTime, statusNames, type Trip, type ExpenseLine } from './typ
 import { departureNames, priceNames } from './conversation'
 import PlanCard from './PlanCard.vue'
 import TripPolicyPanel from './TripPolicyPanel.vue'
+import CoordinationPanel from './CoordinationPanel.vue'
 import ExpenseEditor from './ExpenseEditor.vue'
 import AgentRunPanel from './AgentRunPanel.vue'
 import FulfillmentPanel from './FulfillmentPanel.vue'
@@ -220,6 +221,7 @@ onMounted(load)
           @updated="load"
           @changed="(task) => (fulfillment = task)"
         />
+        <CoordinationPanel :trip="trip" :disabled="!!busy || agentBusy" @updated="load" />
         <section class="surface detail-panel">
           <el-tabs v-model="tab"
             ><el-tab-pane label="行程方案" name="itinerary"

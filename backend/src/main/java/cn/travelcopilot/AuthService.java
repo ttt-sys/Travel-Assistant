@@ -124,6 +124,13 @@ public class AuthService implements ApplicationRunner {
 
     /** 后台任务按持久化归属重新读取当前角色和组织，不复用过期的请求令牌或角色快照。 */
     Actor taskActor(String organizationId, String ownerId) {
+        Actor actor = coordinationActor(organizationId, ownerId);
+        TripService.role(actor, Role.EMPLOYEE);
+        return actor;
+    }
+
+    /** 后台协作重新读取真实身份；具体角色及资源权限由协作服务再次核验。 */
+    Actor coordinationActor(String organizationId, String ownerId) {
         var actors =
                 jdbc.query(
                         IDENTITY_SQL + "WHERE u.organization_id=? AND u.id=?",
@@ -131,9 +138,7 @@ public class AuthService implements ApplicationRunner {
                         organizationId,
                         ownerId);
         require(actors.size() == 1, 403, "TASK_OWNER_UNAVAILABLE", "任务所属员工已不可用");
-        Actor actor = actors.getFirst();
-        TripService.role(actor, Role.EMPLOYEE);
-        return actor;
+        return actors.getFirst();
     }
 
     private Actor readActor(ResultSet rs) throws SQLException {

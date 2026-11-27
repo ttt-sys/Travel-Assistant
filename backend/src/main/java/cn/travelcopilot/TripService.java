@@ -97,6 +97,17 @@ public class TripService {
                 });
     }
 
+    /** 协作变更确认：锁定原申请并复核版本后创建新草稿，原审批和订单不改写。 */
+    Trip createReplacement(Actor actor, String sourceId, int sourceVersion, TripInput input) {
+        role(actor, Role.EMPLOYEE);
+        return transaction.execute(
+                tx -> {
+                    Trip source = repository.get(sourceId, actor, true);
+                    checkVersion(source, sourceVersion);
+                    return create(actor, input);
+                });
+    }
+
     /** 已审批但未预订的申请允许修改；任何修改都会清除方案及审批快照，必须重新规划审批。 */
     public Trip edit(Actor actor, String id, int version, TripInput input) {
         role(actor, Role.EMPLOYEE);

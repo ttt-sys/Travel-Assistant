@@ -1,5 +1,7 @@
 # 接口契约
 
+扩展契约：[政策知识库](KNOWLEDGE_API.md)、[协作任务与重规划](COORDINATION_API.md)。
+
 根地址 `http://127.0.0.1:8096/api`。JSON 请求，金额为人民币分，日期 `YYYY-MM-DD`，审计时间为 UTC ISO Instant。除健康检查与登录外，所有接口需要 `Authorization: Bearer <token>`。不使用浏览器自动发送的认证 Cookie，不开放任意跨域；前端通过同源代理访问。
 
 ## 账号与配置
