@@ -22,18 +22,22 @@ public class ConversationService {
     private final DraftPolicy policy;
     private final TripService trips;
     private final TransactionTemplate transaction;
+    private final ExecutionHooks hooks;
+    private final ContextCache contextCache = new ContextCache(java.time.Clock.systemUTC());
 
     public ConversationService(
             ConversationRepository repository,
             ConversationExtractor extractor,
             DraftPolicy policy,
             TripService trips,
-            TransactionTemplate transaction) {
+            TransactionTemplate transaction,
+            ExecutionHooks hooks) {
         this.repository = repository;
         this.extractor = extractor;
         this.policy = policy;
         this.trips = trips;
         this.transaction = transaction;
+        this.hooks = hooks;
     }
 
     public List<Summary> list(Actor actor, int page) {
@@ -65,7 +69,21 @@ public class ConversationService {
         if (repository.replayed(actor, id, input.requestId(), hash)) return get(actor, id);
         writable(original, input.version());
         progress.accept("正在提取本轮需求");
-        Extraction extraction = extractor.extract(original, input.content());
+        var context = contextCache.get(actor, original);
+        long startedNanos = System.nanoTime();
+        String hookId = hooks.begin(actor, id, "DRAFT_EXTRACT", context);
+        Extraction extraction;
+        try {
+            extraction = extractor.extract(original, input.content(), context);
+            hooks.finish(
+                    hookId,
+                    true,
+                    startedNanos,
+                    "DEMO".equals(extraction.mode()) ? new Usage(0L, 0L) : extraction.usage());
+        } catch (RuntimeException failure) {
+            hooks.finish(hookId, false, startedNanos, null);
+            throw failure;
+        }
         Draft draft = policy.merge(original.draft(), extraction.patch());
         progress.accept("正在校验日期、预算与草稿字段");
         var changes = policy.changes(original.draft(), draft);

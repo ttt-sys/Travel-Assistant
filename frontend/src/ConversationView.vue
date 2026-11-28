@@ -14,6 +14,7 @@ import {
   type MessageInput,
 } from './conversation'
 import DraftEditor from './DraftEditor.vue'
+import MemoryPanel from './MemoryPanel.vue'
 
 const router = useRouter()
 const conversation = ref<Conversation | null>(null)
@@ -206,6 +207,11 @@ onBeforeUnmount(() => {
         >
       </div>
     </div>
+    <MemoryPanel
+      :conversation="conversation"
+      :disabled="busy || loading"
+      @applied="conversation = $event"
+    />
     <div class="assistant-mode">
       <el-icon><ChatDotRound /></el-icon
       ><span>{{

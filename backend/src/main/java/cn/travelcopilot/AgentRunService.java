@@ -33,6 +33,7 @@ public class AgentRunService {
     private final AuthService auth;
     private final AgentToolRegistry tools;
     private final TransactionTemplate transaction;
+    private final ExecutionHooks hooks;
     private final String aiMode;
     private final int maxSteps;
     private final int maxDecisions;
@@ -55,6 +56,7 @@ public class AgentRunService {
             AuthService auth,
             AgentToolRegistry tools,
             TransactionTemplate transaction,
+            ExecutionHooks hooks,
             @Value("${travel.ai.mode:DEMO}") String aiMode,
             @Value("${travel.agent.max-steps:8}") int maxSteps,
             @Value("${travel.agent.max-decisions:18}") int maxDecisions,
@@ -65,6 +67,7 @@ public class AgentRunService {
         this.auth = auth;
         this.tools = tools;
         this.transaction = transaction;
+        this.hooks = hooks;
         this.aiMode = aiMode;
         require(
                 maxSteps >= 1
@@ -232,6 +235,13 @@ public class AgentRunService {
                     Trip saved =
                             trips.saveAgentPlans(actor, run.tripId, run.tripVersion, run.plans);
                     repository.recordEffect(run, saved.version);
+                    long savedAt = System.nanoTime();
+                    String hookId = hooks.begin(actor, id, "TASK_SAVE", null);
+                    hooks.finish(
+                            hookId,
+                            true,
+                            savedAt,
+                            new cn.travelcopilot.ConversationModels.Usage(0L, 0L));
                     run.status = RunStatus.SUCCEEDED;
                     repository.event(run, "SUCCEEDED", "候选方案已保存到申请，请选择方案并提交审批");
                     repository.save(run, null, 0);
@@ -309,6 +319,9 @@ public class AgentRunService {
 
     private void execute(ClaimedStep claimed) {
         Future<ToolResult> future = null;
+        long startedNanos = System.nanoTime();
+        String hookId = hooks.begin(claimed.actor(), claimed.run().id, "TOOL_EXECUTE", null);
+        boolean succeeded = false;
         try {
             future =
                     executor.submit(
@@ -326,6 +339,7 @@ public class AgentRunService {
             ToolResult result =
                     future.get(Math.min(stepTimeoutMillis, remainingMillis), TimeUnit.MILLISECONDS);
             complete(claimed, result);
+            succeeded = true;
         } catch (TimeoutException ex) {
             failClaim(claimed, "TOOL_TIMEOUT", "工具调用超时，可从检查点恢复");
         } catch (InterruptedException ex) {
@@ -342,6 +356,11 @@ public class AgentRunService {
             failClaim(claimed, "TOOL_BUSY", "工具执行容量已满，请稍后恢复");
         } finally {
             if (future != null && !future.isDone()) future.cancel(true);
+            hooks.finish(
+                    hookId,
+                    succeeded,
+                    startedNanos,
+                    new cn.travelcopilot.ConversationModels.Usage(0L, 0L));
         }
     }
 
