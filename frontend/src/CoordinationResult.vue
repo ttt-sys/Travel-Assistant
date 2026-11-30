@@ -79,6 +79,9 @@ defineProps<{ run: CoordinationRun }>()
           </p>
           <p>允许能力：{{ node.tools.join('、') }}</p>
           <p v-if="node.plannerRunId">规划子任务：{{ node.plannerRunId }}</p>
+          <p v-if="node.remoteRunId">
+            独立报销任务：{{ node.remoteRunId }}。在「预订与费用」中查看进度、恢复原任务或下载结果。
+          </p>
           <p v-if="node.errorCode">错误代码：{{ node.errorCode }}</p>
         </details>
       </li>

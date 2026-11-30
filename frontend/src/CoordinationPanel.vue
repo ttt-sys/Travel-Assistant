@@ -164,7 +164,9 @@ async function confirm() {
           :disabled="!message.trim() || disabled || hasActive"
           >分派任务</el-button
         ><span v-if="hasActive" class="muted">当前任务执行中，可查看进度或取消。</span
-        ><span v-else class="muted">演示路由和本地执行，不调用外部大模型</span>
+        ><span v-else class="muted"
+          >演示规则执行；配置独立报销服务后可跨服务核对，不调用外部大模型</span
+        >
       </div>
     </form>
     <el-alert v-if="error" :title="error" type="error" :closable="false" show-icon />

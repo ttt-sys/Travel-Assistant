@@ -24,6 +24,7 @@ public class CoordinationService {
     private final TripRepository tripRepository;
     private final AgentRunService planner;
     private final CoordinationAdvisors advisors;
+    private final RemoteExpenseService remoteExpense;
     private final AuthService auth;
     private final TransactionTemplate transaction;
     private final Validator validator;
@@ -37,6 +38,7 @@ public class CoordinationService {
             TripRepository tripRepository,
             AgentRunService planner,
             CoordinationAdvisors advisors,
+            RemoteExpenseService remoteExpense,
             AuthService auth,
             TransactionTemplate transaction,
             Validator validator,
@@ -48,6 +50,7 @@ public class CoordinationService {
         this.tripRepository = tripRepository;
         this.planner = planner;
         this.advisors = advisors;
+        this.remoteExpense = remoteExpense;
         this.auth = auth;
         this.transaction = transaction;
         this.validator = validator;
@@ -326,6 +329,9 @@ public class CoordinationService {
                     if (run.status == State.CANCELLED) return run.view();
                     require(run.status != State.SUCCEEDED, 409, "COORDINATION_STATE", "已完成任务不能取消");
                     cancelPlanner(actor, run);
+                    for (Node node : run.nodes) {
+                        if (node.remoteRunId != null) remoteExpense.cancel(actor, node.remoteRunId);
+                    }
                     terminate(run, State.CANCELLED, "CANCELLED", "协作已取消；已创建草稿和查询记录保留");
                     repository.save(run, clock.millis());
                     return run.view();
@@ -457,6 +463,9 @@ public class CoordinationService {
                                         + " 个候选"),
                         now);
             }
+        } else if (node.agent == AgentKind.EXPENSE_ASSISTANT
+                && (remoteExpense.configured() || node.remoteRunId != null)) {
+            advanceRemoteExpense(actor, trip, node, now);
         } else {
             if (node.agent == AgentKind.APPROVAL_ASSISTANT && !run.plans.isEmpty())
                 run.plans = advisors.checkCandidates(actor, trip, run.plans);
@@ -477,6 +486,53 @@ public class CoordinationService {
                     "子任务超出耗时上限");
             CoordinationPlan.finish(node, advice, completedAt);
         }
+    }
+
+    /** 此处只读写本地回执，网络由独立工作器执行，避免将远程等待放进协作事务。 */
+    private void advanceRemoteExpense(Actor actor, Trip trip, Node node, long now) {
+        if (node.remoteRunId == null) {
+            node.remoteRunId =
+                    remoteExpense
+                            .start(
+                                    actor,
+                                    trip.id,
+                                    new RemoteExpenseModels.StartInput(node.id, trip.version))
+                            .id();
+            node.title = "报销助手 · 独立服务核对";
+            node.tools = List.of("a2a_expense_review");
+            return;
+        }
+        var child = remoteExpense.get(actor, node.remoteRunId);
+        require(
+                child.status() != RemoteExpenseModels.State.WAITING_RETRY,
+                503,
+                "REMOTE_EXPENSE_INTERRUPTED",
+                "远程核对通信中断；请在报销页恢复原任务，协作记录保留本次中断状态");
+        require(
+                child.status() != RemoteExpenseModels.State.FAILED
+                        && child.status() != RemoteExpenseModels.State.CANCELLED,
+                422,
+                "REMOTE_EXPENSE_FAILED",
+                "远程核对失败或已取消，请查看报销页任务记录");
+        if (child.status() != RemoteExpenseModels.State.SUCCEEDED) return;
+        var result = child.result();
+        List<Finding> findings =
+                result.findings().stream()
+                        .map(
+                                finding ->
+                                        new Finding(
+                                                finding.code(),
+                                                RemoteExpenseAdvice.describe(finding)))
+                        .toList();
+        CoordinationPlan.finish(
+                node,
+                new Advice(
+                        "独立报销Agent已完成费用与凭证关联核对；不代替财务审批",
+                        findings,
+                        List.of(),
+                        List.of(),
+                        result.totalCents()),
+                now);
     }
 
     private void fail(String id, String code, String message) {

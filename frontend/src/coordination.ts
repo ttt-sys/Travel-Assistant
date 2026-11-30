@@ -23,6 +23,7 @@ export interface CoordinationNode {
   modelCalls: number
   costCents: number
   plannerRunId: string | null
+  remoteRunId?: string | null
   errorCode: string | null
   output: {
     summary: string

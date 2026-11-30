@@ -1,4 +1,6 @@
 backend/target/
+expense-agent/target/
+expense-agent/data/
 backend/data/
 frontend/node_modules/
 mcp/node_modules/

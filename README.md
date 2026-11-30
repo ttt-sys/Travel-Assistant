@@ -2,7 +2,7 @@
 
 Java + Vue 企业差旅工作台。已实现数据与组织权限、对话草稿、受控工具与持久化任务，已支持审批等待、独立模拟供应商、分项预订补偿、私有凭证、政策知识库、协作路由与受控重规划，以及显式出行偏好、有界上下文和调用记录。
 
-各阶段说明：[第1阶段](docs/PHASE1.md)、[第2阶段](docs/PHASE2.md)、[第3阶段](docs/PHASE3.md)、[第4阶段](docs/PHASE4.md)、[第5阶段](docs/PHASE5.md)、[第6阶段](docs/PHASE6.md)、[第7阶段](docs/PHASE7.md)、[第8阶段：Skill与MCP](docs/PHASE8.md)、[第9阶段：报表任务与容器适配](docs/PHASE9.md)。当前默认运行MySQL；保留H2轻量模式。模型继续演示模式，没有外部模型联调。第9阶段代码与接口已提供，默认沙箱关闭；真实容器隔离仍待环境配置后验收。
+各阶段说明：[第1阶段](docs/PHASE1.md)、[第2阶段](docs/PHASE2.md)、[第3阶段](docs/PHASE3.md)、[第4阶段](docs/PHASE4.md)、[第5阶段](docs/PHASE5.md)、[第6阶段](docs/PHASE6.md)、[第7阶段](docs/PHASE7.md)、[第8阶段：Skill与MCP](docs/PHASE8.md)、[第9阶段：报表任务与容器适配](docs/PHASE9.md)、[第10阶段：独立报销Agent与A2A](docs/PHASE10.md)。当前默认运行MySQL；保留H2轻量模式。模型继续演示模式，没有外部模型联调。第9阶段代码与接口已提供，默认沙箱关闭；真实容器隔离仍待环境配置后验收。
 
 **已实现**：员工申请 → 行程推荐 → 经理审批 → 模拟预订 → 费用登记 → 财务审核归档。包含审批退回、报销退回重提、预算拦截、预订超时查询和库存不足重试。
 
@@ -17,15 +17,19 @@ powershell -File .\scripts\start.ps1
 # 第8阶段完整演示：先在mcp目录执行npm ci安装独立服务依赖
 powershell -File .\scripts\start.ps1 -Database MySQL -WithStorage -WithMcp
 
+# 第10阶段：先停止已有应用，再加载独立Java报销服务
+powershell -File .\scripts\stop.ps1 -IncludeA2a
+powershell -File .\scripts\start.ps1 -Database MySQL -WithStorage -WithMcp -WithA2a
+
 # 修改源码后重新构建并运行
-powershell -File .\scripts\stop.ps1
-powershell -File .\scripts\start.ps1 -Build
+powershell -File .\scripts\stop.ps1 -IncludeA2a
+powershell -File .\scripts\start.ps1 -Build -WithA2a
 
 # 停止本项目的后台服务
 powershell -File .\scripts\stop.ps1
 ```
 
-工作台地址 **http://127.0.0.1:5176**，后端端口 **8096**，独立模拟供应商端口 **8097**。三个服务只监听本机。
+工作台地址 **http://127.0.0.1:5176**，后端端口 **8096**，独立模拟供应商端口 **8097**。这些服务只监听本机；可选独立Java报销服务端口 **8101**，数据在 `expense-agent/data`。
 
 切换数据库：先停止应用，再执行 `powershell -File scripts/start.ps1 -Database MySQL` 或 `-Database Demo`。默认沿用上次成功模式。
 
@@ -61,7 +65,8 @@ powershell -File .\scripts\stop.ps1
 3. 退出切换经理，打开申请，填写审批意见并通过。任务读取服务端审批结果，开始独立供应商核价和分项下单。
 4. 选择“供应商成功后响应丢失”可观察查询原单恢复；“交通成功、酒店库存不足”演示补偿；“部分失败、撤销需人工处理”由经理确认恢复后重试撤销。
 5. 预订全部成功后打开“预订与费用”，填写交通/住宿费用、唯一票据编号和用途；上传同票据编号的PDF/图片凭证，提交报销。
-6. 切换财务查看明细，可先退回，再切换员工修改重提，最后审核通过。时间线保留每次操作。
+6. 员工或财务在“预订与费用”使用“独立报销助手”，发起费用/凭证关联核对、查看本地和远程任务、下载结果。需启动时带 `-WithA2a`；核对结果不代替审核。
+7. 切换财务查看明细，可先退回，再切换员工修改重提，最后审核通过。时间线保留每次操作。
 
 已通过浏览器验证的演示单保存在本机数据库中，杭州 → 上海，合计报销 816 元，含超时恢复和财务退回重提记录。全流程状态为“已完成”。JUnit使用独立H2/MySQL测试库；浏览器和流程验收脚本在本机演示数据库保留演示记录。
 
@@ -72,7 +77,7 @@ powershell -File .\scripts\stop.ps1
 - 规划：无密钥规则演示 + OpenAI-compatible Chat Completions 结构化模型推荐适配器。
 - 测试：JUnit 5、MockMvc、H2及真实MySQL事务集成、本地 HTTP 模型契约替身。
 
-当前是多组织本地实践项目。报销附件已实现私有上传下载和权限校验；未实现真实出票、支付、发票OCR/验真、企业SSO、A2A、向量数据库或分布式任务平台。第8阶段提供四类内置Skill，以及两个独立Node MCP服务（天气演示、授权制度片段检索），通过真实本机HTTP协议调用。Redis用于可降级的上下文缓存，大工具结果可外置到私有LOCAL/MinIO对象；[存储启动与恢复说明](docs/STORAGE.md)包含配置和验证命令。供应商为独立Node模拟服务，订单保存在 `.run/supplier-state.json`，请与数据库和私有对象一起备份。
+当前是多组织本地实践项目。报销附件已实现私有上传下载和权限校验；未实现真实出票、支付、发票OCR/验真、企业SSO、向量数据库或分布式任务平台。第10阶段新增独立Java报销辅助服务，通过A2A 0.3.0 JSON-RPC轮询子集进行能力发现、委派、状态查询、取消和产物获取；使用本机服务认证及签名委派扩展，未实现通用第三方Agent兼容、OAuth或流式任务。第8阶段提供四类内置Skill，以及两个独立Node MCP服务（天气演示、授权制度片段检索），通过真实本机HTTP协议调用。Redis用于可降级的上下文缓存，大工具结果可外置到私有LOCAL/MinIO对象；[存储启动与恢复说明](docs/STORAGE.md)包含配置和验证命令。供应商为独立Node模拟服务，订单保存在 `.run/supplier-state.json`，请与数据库和私有对象一起备份。
 
 此项目根据简历描述的业务方向独立实现，没有对方源码，不声称复原其内部架构、性能指标或生产经历。
 

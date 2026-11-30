@@ -29,6 +29,11 @@ spring:
       max-file-size: 5MB
       max-request-size: 6MB
 travel:
+  a2a:
+    url: ${A2A_EXPENSE_URL:http://127.0.0.1:8101}
+    token: ${A2A_SERVICE_TOKEN:}
+    signing-key: ${A2A_SIGNING_KEY:}
+    worker-enabled: ${A2A_WORKER_ENABLED:true}
   analysis:
     enabled: ${ANALYSIS_SANDBOX_ENABLED:false}
     image: ${ANALYSIS_SANDBOX_IMAGE:travel-report-worker:1}

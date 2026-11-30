@@ -1,4 +1,4 @@
-﻿param([switch] $Build, [ValidateSet('Demo','MySQL','')] [string] $Database = '', [switch] $WithStorage, [switch] $WithMcp)
+﻿param([switch] $Build, [ValidateSet('Demo','MySQL','')] [string] $Database = '', [switch] $WithStorage, [switch] $WithMcp, [switch] $WithA2a)
 . "$PSScriptRoot/common.ps1"
 if ($WithMcp) {
     & "$PSScriptRoot/mcp-local.ps1" -Action start
@@ -30,6 +30,11 @@ if ($Build -or -not (Test-Path (Join-Path $ProjectRoot 'backend/target/travel-co
     & "$PSScriptRoot/build.ps1"
 }
 $java = Join-Path (Get-JavaHome) 'bin/java.exe'
+if ($WithA2a) {
+    if(Get-OwnedProcess 'backend') { throw '启用A2A前请先运行scripts/stop.ps1，使主服务重新加载配置。' }
+    & "$PSScriptRoot/a2a-local.ps1" -Action start
+    & "$PSScriptRoot/a2a-local.ps1" -Action env
+}
 $node = Get-NodeCommand
 foreach ($service in @('supplier','backend','frontend')) {
     $existing = Get-OwnedProcess $service

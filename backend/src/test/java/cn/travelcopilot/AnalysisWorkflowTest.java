@@ -346,12 +346,14 @@ class AnalysisWorkflowTest {
     void expenseCategoriesUseCumulativeBudgetBalance() {
         Trip trip = fixture();
         var day = trip.request.startDate();
+        // MySQL测试库跨运行保留单据；票据号必须符合组织内唯一约束。
+        String receiptPrefix = UUID.randomUUID().toString();
         trip.expense =
                 new Expense(
                         List.of(
-                                new ExpenseLine("MEAL", day, "test-1", 1000, "午餐"),
-                                new ExpenseLine("MEAL", day, "test-2", 2000, "晚餐"),
-                                new ExpenseLine("HOTEL", day, "test-3", 30000, "住宿")),
+                                new ExpenseLine("MEAL", day, receiptPrefix + "-1", 1000, "午餐"),
+                                new ExpenseLine("MEAL", day, receiptPrefix + "-2", 2000, "晚餐"),
+                                new ExpenseLine("HOTEL", day, receiptPrefix + "-3", 30000, "住宿")),
                         33000);
         transaction.executeWithoutResult(tx -> tripRepository.save(trip));
         var task = service.start(employee, trip.id, input(trip, Kind.EXPENSE_SUMMARY));

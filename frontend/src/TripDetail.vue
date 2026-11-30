@@ -24,6 +24,7 @@ import AgentRunPanel from './AgentRunPanel.vue'
 import FulfillmentPanel from './FulfillmentPanel.vue'
 import AttachmentPanel from './AttachmentPanel.vue'
 import AnalysisPanel from './AnalysisPanel.vue'
+import RemoteExpensePanel from './RemoteExpensePanel.vue'
 import { fulfillmentNames, fulfillmentMessage, type Fulfillment } from './fulfillment'
 const route = useRoute()
 const router = useRouter()
@@ -363,6 +364,12 @@ onMounted(load)
                 :editable="!!canExpense"
                 :disabled="!!busy"
                 @updated="load"
+              />
+              <RemoteExpensePanel
+                v-if="employee || user?.role === 'FINANCE'"
+                :key="trip.id"
+                :trip="trip"
+                :active="tab === 'expense'"
               />
             </el-tab-pane>
             <el-tab-pane v-if="employee" label="分析报表" name="analysis">

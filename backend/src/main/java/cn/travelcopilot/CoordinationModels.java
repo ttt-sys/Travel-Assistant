@@ -102,6 +102,10 @@ public final class CoordinationModels {
         public Long startedAtMs;
         public Long finishedAtMs;
         public String plannerRunId;
+
+        /** 独立报销委派的本地回执ID；旧版节点或本地演示模式为空。 */
+        public String remoteRunId;
+
         public String errorCode;
         public Advice output;
     }

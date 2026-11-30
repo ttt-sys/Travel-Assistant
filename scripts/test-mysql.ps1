@@ -11,7 +11,7 @@ try {
     $env:TEST_DB_PASSWORD=$credentials.testPassword
     Push-Location (Join-Path $ProjectRoot 'backend')
     try {
-        & $maven "-Dmaven.repo.local=$ProjectRoot/.tools/m2" '-DforkCount=0' '-Dspring.profiles.active=mysql' '-Dtravel.agent.worker-enabled=false' '-Dtravel.fulfillment.worker-enabled=false' '-Dtravel.coordination.worker-enabled=false' test
+        & $maven "-Dmaven.repo.local=$ProjectRoot/.tools/m2" '-DforkCount=0' '-Dspring.profiles.active=mysql' '-Dtravel.agent.worker-enabled=false' '-Dtravel.fulfillment.worker-enabled=false' '-Dtravel.coordination.worker-enabled=false' '-Dtravel.a2a.worker-enabled=false' '-Dtravel.a2a.token=' '-Dtravel.a2a.signing-key=' test
         Assert-NativeSuccess 'MySQL 流程与组织隔离测试'
     } finally { Pop-Location }
 } finally {
