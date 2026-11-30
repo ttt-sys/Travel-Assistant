@@ -29,6 +29,10 @@ spring:
       max-file-size: 5MB
       max-request-size: 6MB
 travel:
+  analysis:
+    enabled: ${ANALYSIS_SANDBOX_ENABLED:false}
+    image: ${ANALYSIS_SANDBOX_IMAGE:travel-report-worker:1}
+    worker-enabled: ${ANALYSIS_WORKER_ENABLED:true}
   mcp:
     weather-token: ${MCP_WEATHER_TOKEN:}
     policy-token: ${MCP_POLICY_TOKEN:}

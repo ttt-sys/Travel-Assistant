@@ -209,3 +209,17 @@ DEMO 选择器没有调用外部大模型，工具确实在本地执行并持久
 主要证据：`.run/phase8-build-final.log`、`.run/phase8-mysql.log`、`.run/phase8-package.log`、`.run/phase8-live.log`、`.run/phase8-supplier.log`、`.run/phase8-offline.log`、`.run/phase8-restart.log`、`.run/phase8-persistence.log`、`.run/phase8-history.log`、`.run/capability-verification.json`。复现入口：`scripts/verify-capabilities.mjs`、`scripts/test-supplier.mjs`、`mcp/server.test.mjs`。
 
 边界：真实MCP协议连接，业务数据/报价/天气仍为DEMO；制度MCP为词项检索，未接入真实模型、真实OTA、OAuth/PKCE、地图导航、签证、沙箱或A2A。当前完成的是第8阶段的本地演示范围，后续阶段见原实施计划。
+
+## 第9阶段补充验证（2026-11-30）
+
+用户确认先完成代码，容器环境稍后配置。本节仅记录实际执行结果，不把测试替身或命令参数断言视为真实容器隔离。
+
+- H2全量241项、MySQL配置全量243项，0失败、错误、跳过。两次全量之间补充了两项输出解析边界测试，因此总数不同。总数包含纯逻辑、HTTP契约和独立H2迁移测试，不表示每一项都访问MySQL。
+- 最终新增调度隔离测试并调整调度池后，H2针对性24项全部通过并打包成功：18项报表工作流、5项Docker命令/输出边界、1项调度器隔离。调度测试实际运行无显式scheduler的任务，确认进入business线程，未占用analysis线程。
+- 工作流使用真实H2/MySQL持久化与MockMvc；仅AnalysisSandbox执行边界使用测试替身。验证并发幂等、并发认领、版本冲突、本人/组织/角色隔离、取消后迟到结果、失败最多3次、重试保留原快照、租约失效恢复、重建服务实例后执行、错误金额拒绝、CSV公式文本转义、到期立即拒绝下载和正文清理。服务实例重建测试不等同于真实Docker进程恢复。
+- 固定模板Node测试5项通过；原前端任务事件流6项通过。Vue类型检查及生产构建通过，保留既有共享包大于500kB提示。新Node脚本和容器runner通过语法检查，Java/Prettier格式及实际差异检查通过。
+- 实际应用启动到MySQL V12；未修改V1–V11。`node scripts/verify-analysis.mjs`通过：默认configured=false、生成返回503 SANDBOX_NOT_CONFIGURED、不新增任务、未认证访问401。`verify-capabilities.mjs --verify-existing`通过：原能力配置、审计、机票订单和已完成报销仍保留。
+- 实际浏览器登录员工、打开原机票草稿并进入“分析报表”，检查未配置提示、两个生成按钮禁用、空态和刷新。在默认1265×712与390×844视口检查；手机文档宽375px、视口宽390px，无页面水平溢出，面板三个按钮高度44px。该次浏览器检查未捕获控制台error，结束后恢复视口并关闭临时页签。
+- 已备份升级前源码和本机业务数据库至`.backups/phase9-baseline-20261130/`，不提交。日志证据：`.run/phase9-build.log`、`.run/phase9-mysql.log`、`.run/phase9-final-package.log`；HTTP/浏览器结果记录于本次工具执行输出。
+
+**待验收**：本机没有Docker/Podman/WSL，未构建镜像或执行真实隔离探针，也未验证Java→容器→成功报表下载、容器故障清理和实际成功报表跨进程重启。相应成功/运行中/失败报表的浏览器端到端操作也尚未完成，不能用空态检查代替。`scripts/verify-sandbox.mjs`及`verify-analysis.mjs --container / --verify-existing`已提供，环境配置后按[PHASE9.md](PHASE9.md)执行。当前交付为代码与接口适配完成，原计划第9阶段整体验收仍有上述待办。
