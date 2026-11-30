@@ -283,6 +283,14 @@ class AnalysisWorkflowTest {
                 .execute(anyString(), any());
         service.tick();
         String old = repository.owned(employee, task.id()).executionId();
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT first_started_at_ms FROM analysis_task WHERE id=?",
+                                Long.class,
+                                task.id()))
+                .isNotNull();
+        // 模拟迁移前任务：恢复时不能补造首次执行时间。
+        jdbc.update("UPDATE analysis_task SET first_started_at_ms=NULL WHERE id=?", task.id());
         trips.edit(
                 employee,
                 trip.id,
@@ -301,6 +309,12 @@ class AnalysisWorkflowTest {
                 .execute(anyString(), any());
         service.tick();
         assertThat(repository.owned(employee, task.id()).executionId()).isNotEqualTo(old);
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT first_started_at_ms FROM analysis_task WHERE id=?",
+                                Long.class,
+                                task.id()))
+                .isNull();
         assertThat(service.report(employee, task.id()).rows().getFirst().remainingCents())
                 .isEqualTo(80000);
     }

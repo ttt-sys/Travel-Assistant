@@ -46,12 +46,12 @@ public class ModelBudget {
             Actor actor,
             String resourceId,
             String operation,
-            IntFunction<T> call,
+            Function<Context, T> call,
             Function<T, Usage> usage) {
         Ticket ticket = reserve(actor, resourceId, operation);
         long started = System.nanoTime();
         try {
-            T result = call.apply(ticket.config().maxOutputTokens());
+            T result = call.apply(new Context(ticket.config().maxOutputTokens(), ticket.assets()));
             settle(actor, ticket, usage.apply(result), null, started);
             return result;
         } catch (RuntimeException failure) {
@@ -104,7 +104,12 @@ public class ModelBudget {
                             day,
                             reserved,
                             System.currentTimeMillis());
-                    return new Ticket(id, config, demo, reserved);
+                    return new Ticket(
+                            id,
+                            config,
+                            demo,
+                            reserved,
+                            governance.bind(actor, operation, id, resourceId, config));
                 });
     }
 
@@ -208,5 +213,12 @@ public class ModelBudget {
                 actor.organizationId());
     }
 
-    record Ticket(String id, Config config, boolean demo, long reservedCents) {}
+    public record Context(int maxOutputTokens, ReleaseModels.Assets assets) {}
+
+    record Ticket(
+            String id,
+            Config config,
+            boolean demo,
+            long reservedCents,
+            ReleaseModels.Assets assets) {}
 }

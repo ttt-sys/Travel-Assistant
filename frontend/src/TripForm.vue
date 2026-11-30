@@ -2,7 +2,21 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeft, Right, InfoFilled } from '@element-plus/icons-vue'
-import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
+import {
+  ElAlert,
+  ElButton,
+  ElDatePicker,
+  ElForm,
+  ElFormItem,
+  ElIcon,
+  ElInput,
+  ElInputNumber,
+  ElMessage,
+  ElOption,
+  ElSelect,
+  type FormInstance,
+  type FormRules,
+} from 'element-plus'
 import { api, user } from './api'
 import type { Trip, TripInput } from './types'
 import { departureNames, priceNames } from './conversation'

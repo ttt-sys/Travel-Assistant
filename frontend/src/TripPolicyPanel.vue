@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ElAlert, ElButton } from 'element-plus'
 import { onBeforeUnmount, ref, watch } from 'vue'
 import { api } from './api'
 import type { Citation } from './knowledge'

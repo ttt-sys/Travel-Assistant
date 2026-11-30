@@ -1,4 +1,14 @@
 <script setup lang="ts">
+import {
+  ElButton,
+  ElDatePicker,
+  ElForm,
+  ElFormItem,
+  ElInput,
+  ElInputNumber,
+  ElOption,
+  ElSelect,
+} from 'element-plus'
 import { reactive } from 'vue'
 import type { Draft, DraftIssue } from './conversation'
 import { departureNames, priceNames } from './conversation'

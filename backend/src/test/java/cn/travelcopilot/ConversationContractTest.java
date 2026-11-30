@@ -111,6 +111,23 @@ class ConversationContractTest {
     }
 
     @Test
+    void publishedPromptIsRenderedButServerToolSchemaIsPreserved() throws Exception {
+        start(response("{\"destination\":\"上海\"}", "update_travel_draft", "tool_calls"), 200);
+        adapter.extract(
+                conversation(),
+                "去上海",
+                ConversationContext.build(conversation()),
+                512,
+                "发布模板 ${today} 草稿 ${draft}");
+        var payload = json.readTree(request.get());
+        String prompt = payload.path("messages").get(0).path("content").asText();
+        assertThat(prompt).startsWith("发布模板 ").doesNotContain("${today}", "${draft}");
+        assertThat(payload.path("max_tokens").asInt()).isEqualTo(512);
+        assertThat(payload.path("tool_choice").path("function").path("name").asText())
+                .isEqualTo("update_travel_draft");
+    }
+
+    @Test
     void toolCallExtractsPatchAndUsageAndIncludesHistory() throws Exception {
         start(
                 response(

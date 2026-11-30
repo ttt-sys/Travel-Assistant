@@ -1,10 +1,13 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
-import { ElMessageBox } from 'element-plus'
+import { computed, defineAsyncComponent, ref, watch } from 'vue'
+import { ElAlert, ElButton, ElIcon, ElMessageBox, ElOption, ElSelect } from 'element-plus'
 import { Check, Clock, Close, Connection, MagicStick, Refresh } from '@element-plus/icons-vue'
 import { dateTime, money } from './types'
 import { isRunActive, runStatusNames, toolNames } from './agent-run'
 import { useAgentRun } from './useAgentRun'
+
+const ToolResultViewer = defineAsyncComponent(() => import('./ToolResultViewer.vue'))
+const selectedTool = ref('')
 
 const props = defineProps<{
   tripId: string
@@ -61,6 +64,12 @@ const connectionNames = {
   idle: '进度已同步',
 }
 const stepStatusNames = { RUNNING: '执行中', SUCCEEDED: '已完成', FAILED: '未完成' }
+watch(
+  () => run.value?.id,
+  () => {
+    selectedTool.value = ''
+  },
+)
 watch(busy, (value) => emit('busy', !!value))
 
 function changeRun(id: string) {
@@ -213,6 +222,13 @@ async function confirmPlans() {
                   : stepStatusNames[step.status]
               }}</span>
             </div>
+            <el-button
+              v-if="step.status === 'SUCCEEDED'"
+              size="small"
+              class="tool-result-button"
+              @click="selectedTool = step.toolName"
+              >查看返回结果</el-button
+            >
             <p>{{ step.summary || '等待工具返回结果' }}</p>
             <small
               >{{ dateTime(step.startedAt)
@@ -303,10 +319,20 @@ async function confirmPlans() {
         </ol>
       </details>
     </template>
+    <ToolResultViewer
+      v-if="run && selectedTool"
+      :run-id="run.id"
+      :tool-name="selectedTool"
+      @close="selectedTool = ''"
+    />
   </section>
 </template>
 
 <style scoped>
+.tool-result-button {
+  min-height: 44px;
+  margin-top: 8px;
+}
 .agent-run-panel {
   padding: 22px;
   margin-bottom: 24px;

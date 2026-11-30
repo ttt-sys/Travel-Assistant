@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ElAlert, ElButton, ElInput, ElOption, ElSelect } from 'element-plus'
 import { onBeforeUnmount, ref } from 'vue'
 import { attachmentRequest } from './api'
 import { today, type PolicyDetail } from './knowledge'

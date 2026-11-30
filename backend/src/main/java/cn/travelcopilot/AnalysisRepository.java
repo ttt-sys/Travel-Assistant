@@ -113,11 +113,13 @@ public class AnalysisRepository {
         int changed =
                 jdbc.update(
                         "UPDATE analysis_task SET"
-                            + " status='RUNNING',attempt=attempt+1,execution_id=?,updated_at_ms=?,lease_until_ms=?"
+                            + " status='RUNNING',attempt=attempt+1,execution_id=?,updated_at_ms=?,lease_until_ms=?,first_started_at_ms=COALESCE(first_started_at_ms,?)"
                             + " WHERE id=? AND status='QUEUED'",
                         execution,
                         now,
                         now + 60000,
+                        // 迁移前已执行的旧任务不把重试时间伪装成首次执行时间。
+                        task.view().attempt() == 0 ? Long.valueOf(now) : null,
                         task.view().id());
         return changed == 0
                 ? null

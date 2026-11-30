@@ -24,10 +24,12 @@ public class CapabilityGovernance {
                     "mcp.policy");
     private final JdbcTemplate jdbc;
     private final SkillCatalog catalog;
+    private final ReleaseService releases;
 
-    public CapabilityGovernance(JdbcTemplate jdbc, SkillCatalog catalog) {
+    public CapabilityGovernance(JdbcTemplate jdbc, SkillCatalog catalog, ReleaseService releases) {
         this.jdbc = jdbc;
         this.catalog = catalog;
+        this.releases = releases;
     }
 
     /** 规划只加载选定交通及必要住宿指令；DEMO执行器消费其工具白名单，正文供适配真实模型时使用。 */
@@ -40,8 +42,14 @@ public class CapabilityGovernance {
                 .map(
                         id ->
                                 new SkillCatalog.LoadedSkill(
-                                        catalog.manifest(id), catalog.instructions(id)))
+                                        catalog.manifest(id), instructions(actor, id)))
                 .toList();
+    }
+
+    /** 从当前发布包按ID读取正文；工具白名单始终来自服务端内置清单。 */
+    public String instructions(Actor actor, String id) {
+        catalog.manifest(id);
+        return releases.assets(actor).skills().get(id);
     }
 
     /** 按固定顺序读组织配置；任务提交事务内加行锁，使配置复查与结果落库相对启停操作串行。 */

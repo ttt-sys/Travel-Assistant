@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, onMounted, onBeforeUnmount } from 'vue'
-import { ElMessageBox } from 'element-plus'
+import { ElAlert, ElButton, ElMessageBox } from 'element-plus'
 import { api } from './api'
 import type { Conversation } from './conversation'
 const props = defineProps<{ conversation: Conversation | null; disabled: boolean }>()

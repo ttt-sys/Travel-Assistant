@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ElAlert, ElButton, ElInput, ElOption, ElSelect } from 'element-plus'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api, user } from './api'

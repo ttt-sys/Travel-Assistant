@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ElAlert, ElButton, ElTag } from 'element-plus'
 import { onMounted, onUnmounted, ref, watch } from 'vue'
 import { api, attachmentRequest } from './api'
 import { useTaskLocation } from './task-location'

@@ -87,6 +87,7 @@ export async function attachmentRequest(path: string, body?: FormData): Promise<
       error.code || 'FILE_REQUEST_FAILED',
       error.message || '凭证请求失败',
       response.status,
+      response.headers.get('X-Trace-Id') ?? undefined,
     )
   }
   return response

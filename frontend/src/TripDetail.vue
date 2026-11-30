@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { ElAlert, ElButton, ElIcon, ElInput, ElMessage, ElTabPane, ElTabs } from 'element-plus'
 import {
   ArrowLeft,
   MagicStick,

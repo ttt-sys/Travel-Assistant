@@ -1,6 +1,6 @@
-import { createApp } from 'vue'
+import { createApp, h } from 'vue'
 import { createRouter, createWebHashHistory } from 'vue-router'
-import ElementPlus from 'element-plus'
+import { ElConfigProvider } from 'element-plus'
 import zhCn from 'element-plus/es/locale/lang/zh-cn'
 import 'element-plus/dist/index.css'
 import './style.css'
@@ -12,6 +12,8 @@ const router = createRouter({
   routes: [
     { path: '/', component: WorkspaceHome },
     { path: '/new', component: () => import('./TripForm.vue') },
+    { path: '/runtime/releases', component: () => import('./ReleaseView.vue') },
+    { path: '/runtime/metrics', component: () => import('./RuntimeMetricsView.vue') },
     { path: '/runtime', component: () => import('./RuntimeView.vue') },
     { path: '/tasks', component: () => import('./TaskCenter.vue') },
     { path: '/assistant', component: () => import('./ConversationView.vue') },
@@ -22,4 +24,6 @@ const router = createRouter({
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
 })
-createApp(App).use(router).use(ElementPlus, { locale: zhCn }).mount('#app')
+createApp({ render: () => h(ElConfigProvider, { locale: zhCn }, () => h(App)) })
+  .use(router)
+  .mount('#app')

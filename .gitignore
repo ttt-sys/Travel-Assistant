@@ -12,3 +12,9 @@ frontend/dist/
 *.tsbuildinfo
 .backups/
 infra/.env
+
+# Generated locally from pdfjs-dist during Vite startup/build
+/frontend/public/pdf-assets/
+
+# Maven tests invoked with -f from repository root
+/target/

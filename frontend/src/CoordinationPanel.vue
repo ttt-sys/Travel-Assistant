@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { ElMessageBox } from 'element-plus'
+import { ElAlert, ElButton, ElInput, ElMessageBox } from 'element-plus'
 import { user } from './api'
 import { type Trip, type TripInput, dateTime } from './types'
 import { coordinationStates, isCoordinating, type CoordinationInput } from './coordination'

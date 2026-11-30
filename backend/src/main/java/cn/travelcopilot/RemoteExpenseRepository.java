@@ -130,13 +130,15 @@ public class RemoteExpenseRepository {
         int changed =
                 jdbc.update(
                         "UPDATE remote_expense_run SET"
-                            + " status=?,revision=revision+1,lease_until_ms=?,updated_at_ms=? WHERE"
-                            + " id=? AND revision=? AND lease_until_ms<=?",
+                            + " status=?,revision=revision+1,lease_until_ms=?,updated_at_ms=?,first_started_at_ms=COALESCE(first_started_at_ms,?)"
+                            + " WHERE id=? AND revision=? AND lease_until_ms<=?",
                         task.view().status() == State.QUEUED
                                 ? State.SUBMITTING.name()
                                 : task.view().status().name(),
                         now + 30000,
                         now,
+                        // 轮询或租约恢复不能为迁移前运行中的任务补造首次执行时间。
+                        task.view().status() == State.QUEUED ? Long.valueOf(now) : null,
                         task.view().id(),
                         task.revision(),
                         now);

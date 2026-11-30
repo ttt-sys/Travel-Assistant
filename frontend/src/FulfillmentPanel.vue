@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { ElMessageBox } from 'element-plus'
+import { ElAlert, ElButton, ElMessageBox, ElOption, ElSelect } from 'element-plus'
 import { api, user } from './api'
 import { money, type Trip } from './types'
 import { fulfillmentNames, fulfillmentMessage, itemNames, type Fulfillment } from './fulfillment'

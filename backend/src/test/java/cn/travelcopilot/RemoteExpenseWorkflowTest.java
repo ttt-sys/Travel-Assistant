@@ -252,9 +252,22 @@ class RemoteExpenseWorkflowTest {
     void expiredLeaseReclaimsOriginalRunAndFencesOldWorker() {
         View view = start(fixture());
         var old = transaction.execute(tx -> repository.claim(System.currentTimeMillis()));
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT first_started_at_ms FROM remote_expense_run WHERE id=?",
+                                Long.class,
+                                view.id()))
+                .isNotNull();
+        jdbc.update("UPDATE remote_expense_run SET first_started_at_ms=NULL WHERE id=?", view.id());
         due(view.id());
         service.tick();
         var actual = service.get(employee, view.id());
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT first_started_at_ms FROM remote_expense_run WHERE id=?",
+                                Long.class,
+                                view.id()))
+                .isNull();
         repository.fail(old, "OLD_WORKER", false, System.currentTimeMillis());
         assertThat(service.get(employee, view.id())).isEqualTo(actual);
     }

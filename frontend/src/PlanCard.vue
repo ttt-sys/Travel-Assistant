@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ElButton, ElIcon } from 'element-plus'
 import { Check, Van, House } from '@element-plus/icons-vue'
 import { money, type Plan } from './types'
 defineProps<{ plan: Plan; selected?: boolean; selectable?: boolean; busy?: boolean }>()

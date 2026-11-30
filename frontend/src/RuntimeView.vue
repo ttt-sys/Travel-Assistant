@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ElAlert, ElButton, ElInputNumber, ElTabPane, ElTabs, ElTag } from 'element-plus'
 import { onMounted, onBeforeUnmount, ref } from 'vue'
 import { api, user } from './api'
 import { dateTime } from './types'
@@ -152,6 +153,10 @@ onBeforeUnmount(() => {
       </div>
       <el-button v-if="user?.role === 'ADMIN'" :disabled="busy" @click="load">刷新</el-button>
     </header>
+    <nav v-if="user?.role === 'ADMIN'" class="runtime-actions" aria-label="运行治理功能">
+      <RouterLink to="/runtime/releases">统一发布包与回滚 →</RouterLink>
+      <RouterLink to="/runtime/metrics">查看全量运行指标 →</RouterLink>
+    </nav>
     <el-alert
       v-if="user?.role !== 'ADMIN'"
       title="此页面仅供组织管理员使用，请返回工作台。"
@@ -458,6 +463,11 @@ input:focus-visible {
 }
 .runtime-reason {
   margin: 22px 0 16px;
+}
+.runtime-actions > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
 }
 .runtime-actions {
   display: flex;

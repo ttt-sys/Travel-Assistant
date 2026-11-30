@@ -2,11 +2,13 @@ package cn.travelcopilot;
 
 import io.minio.*;
 
+import okhttp3.ConnectionPool;
 import okhttp3.OkHttpClient;
 
 import java.io.ByteArrayInputStream;
 import java.net.URI;
 import java.time.Duration;
+import java.util.concurrent.TimeUnit;
 
 /** MinIO/S3私有桶适配器；固定region避免额外查询，不生成公开URL或放宽桶权限。 */
 final class S3ToolResultObjects implements ToolResultObjects, AutoCloseable {
@@ -29,6 +31,8 @@ final class S3ToolResultObjects implements ToolResultObjects, AutoCloseable {
         this.bucket = bucket;
         http =
                 new OkHttpClient.Builder()
+                        // 本地存储长时间空闲后可能关闭连接；提前退役空闲连接，保持写操作不自动重试。
+                        .connectionPool(new ConnectionPool(2, 1, TimeUnit.SECONDS))
                         .connectTimeout(Duration.ofSeconds(1))
                         .readTimeout(Duration.ofSeconds(2))
                         .writeTimeout(Duration.ofSeconds(2))

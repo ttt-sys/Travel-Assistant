@@ -1,4 +1,13 @@
 <script setup lang="ts">
+import {
+  ElAlert,
+  ElButton,
+  ElDatePicker,
+  ElInput,
+  ElInputNumber,
+  ElOption,
+  ElSelect,
+} from 'element-plus'
 import { computed, ref } from 'vue'
 import { Plus, Delete } from '@element-plus/icons-vue'
 import { money, type ExpenseLine, type Trip } from './types'

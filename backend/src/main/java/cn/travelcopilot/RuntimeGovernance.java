@@ -23,16 +23,19 @@ public class RuntimeGovernance {
     private final JdbcTemplate jdbc;
     private final JsonCodec json;
     private final Validator validator;
+    private final ReleaseService releases;
     private final TransactionTemplate transaction;
 
     public RuntimeGovernance(
             JdbcTemplate jdbc,
             ObjectMapper mapper,
             Validator validator,
+            ReleaseService releases,
             TransactionTemplate transaction) {
         this.jdbc = jdbc;
         this.json = new JsonCodec(mapper);
         this.validator = validator;
+        this.releases = releases;
         this.transaction = readCommitted(transaction);
     }
 
@@ -204,6 +207,17 @@ public class RuntimeGovernance {
                 traceId(),
                 revision.revision(),
                 System.currentTimeMillis());
+        bind(actor, kind, runId, resourceId, revision.config());
+    }
+
+    /** 业务事务内冻结本次执行实际配置；返回的提示词交给模型适配器，不读取之后的新版本。 */
+    ReleaseModels.Assets bind(
+            Actor actor,
+            String kind,
+            String runId,
+            String resourceId,
+            RuntimeModels.Config limits) {
+        return releases.bind(actor, kind, runId, resourceId, limits);
     }
 
     static String traceId() {

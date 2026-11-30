@@ -84,7 +84,13 @@ public class ConversationService {
                             actor,
                             id,
                             "DRAFT_EXTRACT",
-                            limit -> extractor.extract(original, input.content(), context, limit),
+                            limit ->
+                                    extractor.extract(
+                                            original,
+                                            input.content(),
+                                            context,
+                                            limit.maxOutputTokens(),
+                                            limit.assets().draftPrompt()),
                             Extraction::usage);
             hooks.finish(
                     hookId,

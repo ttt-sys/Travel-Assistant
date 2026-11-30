@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { ElAlert, ElButton, ElIcon, ElInput, ElMessage, ElOption, ElSelect } from 'element-plus'
 import { Position, Tickets, SwitchButton, Right, CircleCheck } from '@element-plus/icons-vue'
 import { api, login, logout, user } from './api'
 import { roleNames, type Actor } from './types'

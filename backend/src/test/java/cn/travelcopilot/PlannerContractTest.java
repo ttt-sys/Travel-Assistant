@@ -31,13 +31,20 @@ class PlannerContractTest {
                 "经济优先");
     }
 
+    final java.util.concurrent.atomic.AtomicReference<String> request =
+            new java.util.concurrent.atomic.AtomicReference<>();
+
     @Test
     void liveResponseCannotChangeServerPrice() throws Exception {
         String content =
                 "{\"recommendations\":[{\"id\":\"plan-1\",\"reason\":\"住宿更舒适\",\"totalCents\":1},{\"id\":\"plan-0\",\"reason\":\"预算更充足\"}]}";
         HttpServer server = server(content);
         try {
-            var result = planner(server).plan(input());
+            var result = planner(server).planWithUsage(input(), 512, "已发布的排序指令").plans();
+            var payload = json.readTree(request.get());
+            assertThat(payload.path("messages").get(0).path("content").asText())
+                    .isEqualTo("已发布的排序指令");
+            assertThat(payload.path("max_tokens").asInt()).isEqualTo(512);
             assertThat(result.getFirst().id()).isEqualTo("plan-1");
             assertThat(result.getFirst().totalCents()).isEqualTo(101600);
         } finally {
@@ -81,7 +88,10 @@ class PlannerContractTest {
         server.createContext(
                 "/v1/chat/completions",
                 exchange -> {
-                    exchange.getRequestBody().readAllBytes();
+                    request.set(
+                            new String(
+                                    exchange.getRequestBody().readAllBytes(),
+                                    StandardCharsets.UTF_8));
                     byte[] response =
                             json.writeValueAsString(
                                             Map.of(

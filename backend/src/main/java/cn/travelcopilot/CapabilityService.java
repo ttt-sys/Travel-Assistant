@@ -66,7 +66,7 @@ public class CapabilityService {
         TripService.role(actor, Role.EMPLOYEE);
         var manifest = catalog.manifest(id);
         governance.authorize(actor, List.of("skill." + id));
-        return new SkillCatalog.LoadedSkill(manifest, catalog.instructions(id));
+        return new SkillCatalog.LoadedSkill(manifest, governance.instructions(actor, id));
     }
 
     /** 显式探测当前组织启用的两个MCP服务，不允许用户自定义端点或命令。 */

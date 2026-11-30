@@ -147,7 +147,11 @@ public class TripService {
                                     actor,
                                     id,
                                     "ITINERARY_RANK",
-                                    limit -> planner.planWithUsage(original.request, limit),
+                                    limit ->
+                                            planner.planWithUsage(
+                                                    original.request,
+                                                    limit.maxOutputTokens(),
+                                                    limit.assets().rankingPrompt()),
                                     ItineraryPlanner.ModelPlans::usage)
                             .plans();
         } catch (BusinessException ex) {

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { ElMessageBox } from 'element-plus'
+import { ElAlert, ElButton, ElInput, ElMessageBox, ElOption, ElSelect, ElTag } from 'element-plus'
 import { api, user } from './api'
 import type { Trip } from './types'
 interface Skill {

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ElAlert, ElButton } from 'element-plus'
 import { onMounted, onBeforeUnmount, ref } from 'vue'
 import { Refresh } from '@element-plus/icons-vue'
 import { api } from './api'

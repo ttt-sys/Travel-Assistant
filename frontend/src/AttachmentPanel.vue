@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue'
-import { ElMessageBox } from 'element-plus'
+import { defineAsyncComponent, onMounted, onUnmounted, ref } from 'vue'
+import { ElAlert, ElButton, ElDialog, ElInput, ElMessageBox } from 'element-plus'
 import { api, attachmentRequest } from './api'
 import type { Attachment } from './fulfillment'
+const PdfReceiptPreview = defineAsyncComponent(() => import('./PdfReceiptPreview.vue'))
 const props = defineProps<{ tripId: string; editable: boolean; disabled: boolean }>()
 const emit = defineEmits<{ updated: [] }>()
 const attachments = ref<Attachment[]>([])
@@ -13,6 +14,8 @@ const busy = ref(false)
 const error = ref('')
 const previewUrl = ref('')
 const previewName = ref('')
+const previewType = ref<'image' | 'pdf'>('image')
+const previewError = ref('')
 const previewOpen = ref(false)
 let disposed = false
 async function load() {
@@ -53,7 +56,7 @@ async function upload() {
     busy.value = false
   }
 }
-/** 下载通过授权接口取得 Blob；图片预览关闭后释放 URL，不将令牌放入查询串。 */
+/** 下载通过授权接口取得 Blob；图片与PDF预览关闭后释放 URL，不将令牌放入查询串。 */
 async function open(item: Attachment, preview = false) {
   if (busy.value) return
   busy.value = true
@@ -65,8 +68,10 @@ async function open(item: Attachment, preview = false) {
       URL.revokeObjectURL(url)
       return
     }
-    if (preview && item.contentType.startsWith('image/')) {
+    if (preview && ['image/png', 'image/jpeg', 'application/pdf'].includes(item.contentType)) {
       releasePreview()
+      previewType.value = item.contentType === 'application/pdf' ? 'pdf' : 'image'
+      previewError.value = ''
       previewUrl.value = url
       previewName.value = item.fileName
       previewOpen.value = true
@@ -78,9 +83,9 @@ async function open(item: Attachment, preview = false) {
       window.setTimeout(() => URL.revokeObjectURL(url), 1000)
     }
   } catch (e) {
-    error.value = (e as Error).message
+    if (!disposed) error.value = (e as Error).message
   } finally {
-    busy.value = false
+    if (!disposed) busy.value = false
   }
 }
 async function remove(item: Attachment) {
@@ -153,7 +158,7 @@ onUnmounted(() => {
         </div>
         <div>
           <el-button
-            v-if="item.contentType.startsWith('image/')"
+            v-if="['image/png', 'image/jpeg', 'application/pdf'].includes(item.contentType)"
             text
             :disabled="busy"
             @click="open(item, true)"
@@ -174,9 +179,21 @@ onUnmounted(() => {
       v-model="previewOpen"
       :title="previewName"
       width="min(720px, 92vw)"
-      @closed="releasePreview"
-      ><img v-if="previewUrl" :src="previewUrl" :alt="previewName" class="receipt-preview"
-    /></el-dialog>
+      @close="releasePreview"
+    >
+      <el-alert v-if="previewError" :title="previewError" type="error" :closable="false" />
+      <img
+        v-if="previewUrl && previewType === 'image'"
+        :src="previewUrl"
+        :alt="previewName"
+        class="receipt-preview"
+        @error="previewError = '图片无法显示，请关闭后重新打开，或下载查看。'"
+      />
+      <template v-if="previewUrl && previewType === 'pdf'">
+        <p class="muted">逐页查看凭证；需要原文件时可关闭预览后下载。</p>
+        <PdfReceiptPreview :url="previewUrl" />
+      </template>
+    </el-dialog>
   </section>
 </template>
 <style scoped>
@@ -225,6 +242,7 @@ onUnmounted(() => {
   margin-top: 5px;
   color: var(--muted);
 }
+
 .receipt-preview {
   display: block;
   width: 100%;

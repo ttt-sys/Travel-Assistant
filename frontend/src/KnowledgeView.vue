@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { ElMessageBox } from 'element-plus'
+import { ElAlert, ElButton, ElInput, ElMessageBox, ElTabPane, ElTabs } from 'element-plus'
 import { api, user } from './api'
 import { money } from './types'
 import {
