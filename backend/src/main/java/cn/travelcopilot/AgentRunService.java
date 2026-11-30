@@ -36,6 +36,7 @@ public class AgentRunService {
     private final AuthService auth;
     private final AgentToolRegistry tools;
     private final TransactionTemplate transaction;
+    private final RuntimeGovernance governance;
     private final ExecutionHooks hooks;
     private final ToolResultStore resultStore;
     private final CapabilityGovernance capabilities;
@@ -61,6 +62,7 @@ public class AgentRunService {
             AuthService auth,
             AgentToolRegistry tools,
             TransactionTemplate transaction,
+            RuntimeGovernance governance,
             ExecutionHooks hooks,
             ToolResultStore resultStore,
             CapabilityGovernance capabilities,
@@ -73,7 +75,8 @@ public class AgentRunService {
         this.trips = trips;
         this.auth = auth;
         this.tools = tools;
-        this.transaction = transaction;
+        this.transaction = RuntimeGovernance.readCommitted(transaction);
+        this.governance = governance;
         this.hooks = hooks;
         this.resultStore = resultStore;
         this.capabilities = capabilities;
@@ -124,6 +127,7 @@ public class AgentRunService {
     }
 
     private RunView createOrReplay(Actor actor, String tripId, StartInput input) {
+        governance.lock(actor, "PLANNING");
         Checkpoint replay = repository.findRequest(actor, input.requestId());
         if (replay != null) {
             checkRequest(replay, tripId, input.version());
@@ -163,6 +167,7 @@ public class AgentRunService {
         run.maxSteps = maxSteps;
         run.maxDecisions = maxDecisions;
         run.createdAt = run.updatedAt = Instant.now();
+        governance.admit(actor, "PLANNING", run.id, tripId, null);
         repository.insert(run);
         repository.event(run, "QUEUED", "任务已排队，使用演示选择器与模拟报价");
         repository.save(run, null, 0);
@@ -220,6 +225,7 @@ public class AgentRunService {
         require("DEMO".equals(aiMode), 503, "TASK_DEMO_ONLY", "当前工具任务仅开放演示模式");
         return transaction.execute(
                 tx -> {
+                    governance.lock(actor, "PLANNING");
                     Checkpoint run = repository.get(actor, id, true);
                     require(
                             run.status == RunStatus.FAILED || run.status == RunStatus.CANCELLED,
@@ -228,6 +234,7 @@ public class AgentRunService {
                             "只有失败或取消的任务可以恢复");
                     require(run.attempt < MAX_ATTEMPTS, 409, "TASK_RETRY_LIMIT", "任务已达到三次尝试上限");
                     checkTrip(actor, run);
+                    governance.admit(actor, "PLANNING", id, run.tripId, id);
                     run.attempt++;
                     run.status = RunStatus.QUEUED;
                     run.deadlineAt = null;

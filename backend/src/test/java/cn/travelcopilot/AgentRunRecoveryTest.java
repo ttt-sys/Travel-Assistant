@@ -41,6 +41,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
             "travel.agent.worker-enabled=false"
         })
 class AgentRunRecoveryTest {
+    @Autowired RuntimeGovernance governance;
     @Autowired ExecutionHooks hooks;
     @Autowired ToolResultStore resultStore;
     @Autowired CapabilityGovernance capabilities;
@@ -319,6 +320,7 @@ class AgentRunRecoveryTest {
                         auth,
                         registry,
                         transaction,
+                        governance,
                         hooks,
                         resultStore,
                         capabilities,

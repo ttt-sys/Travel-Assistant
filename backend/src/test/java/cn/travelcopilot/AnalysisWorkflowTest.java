@@ -34,6 +34,7 @@ import java.util.concurrent.*;
         })
 @AutoConfigureMockMvc
 class AnalysisWorkflowTest {
+    @Autowired RuntimeGovernance governance;
     @Autowired AnalysisService service;
     @Autowired AnalysisRepository repository;
     @Autowired TripService trips;
@@ -446,6 +447,7 @@ class AnalysisWorkflowTest {
                         tripRepository,
                         sandbox,
                         transaction,
+                        governance,
                         new com.fasterxml.jackson.databind.ObjectMapper());
         replacement.tick();
         assertThat(replacement.report(employee, task.id()).rows()).hasSize(2);

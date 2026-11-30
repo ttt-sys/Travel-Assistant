@@ -172,6 +172,9 @@ onMounted(async () => {
       <RouterLink v-if="user.role !== 'ADMIN'" to="/tasks" class="nav-item assistant-nav"
         >任务中心</RouterLink
       >
+      <RouterLink v-if="user.role === 'ADMIN'" to="/runtime" class="nav-item assistant-nav"
+        >运行治理</RouterLink
+      >
       <div class="sidebar-guide">
         <el-icon><CircleCheck /></el-icon><strong>流程始终可追溯</strong>
         <p>行程、审批、预订与费用<br />共同保存在一张差旅单中。</p>
@@ -206,6 +209,7 @@ onMounted(async () => {
           >能力与工具</RouterLink
         >
         <RouterLink v-if="user.role !== 'ADMIN'" to="/tasks">任务中心</RouterLink>
+        <RouterLink v-if="user.role === 'ADMIN'" to="/runtime">运行治理</RouterLink>
       </nav>
       <main class="main-content"><RouterView :key="`${user.id}-${$route.path}`" /></main>
     </section>

@@ -22,6 +22,7 @@ public class ConversationService {
     private final DraftPolicy policy;
     private final TripService trips;
     private final TransactionTemplate transaction;
+    private final ModelBudget modelBudget;
     private final ExecutionHooks hooks;
     private final ConversationContextCache contextCache;
 
@@ -31,6 +32,7 @@ public class ConversationService {
             DraftPolicy policy,
             TripService trips,
             TransactionTemplate transaction,
+            ModelBudget modelBudget,
             ExecutionHooks hooks,
             ConversationContextCache contextCache) {
         this.repository = repository;
@@ -38,6 +40,7 @@ public class ConversationService {
         this.policy = policy;
         this.trips = trips;
         this.transaction = transaction;
+        this.modelBudget = modelBudget;
         this.hooks = hooks;
         this.contextCache = contextCache;
     }
@@ -76,7 +79,13 @@ public class ConversationService {
         String hookId = hooks.begin(actor, id, "DRAFT_EXTRACT", context);
         Extraction extraction;
         try {
-            extraction = extractor.extract(original, input.content(), context);
+            extraction =
+                    modelBudget.execute(
+                            actor,
+                            id,
+                            "DRAFT_EXTRACT",
+                            limit -> extractor.extract(original, input.content(), context, limit),
+                            Extraction::usage);
             hooks.finish(
                     hookId,
                     true,

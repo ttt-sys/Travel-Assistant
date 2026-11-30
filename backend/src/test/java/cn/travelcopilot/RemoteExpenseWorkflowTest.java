@@ -39,6 +39,7 @@ import java.util.concurrent.*;
         })
 @AutoConfigureMockMvc
 class RemoteExpenseWorkflowTest {
+    @Autowired RuntimeGovernance governance;
     @Autowired RemoteExpenseService service;
     @Autowired RemoteExpenseRepository repository;
     @Autowired TripService trips;
@@ -181,6 +182,7 @@ class RemoteExpenseWorkflowTest {
                         auth,
                         client,
                         transaction,
+                        governance,
                         validator,
                         json)
                 .tick();

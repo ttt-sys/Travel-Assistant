@@ -33,6 +33,7 @@ import java.util.concurrent.*;
 @AutoConfigureMockMvc
 class ConversationWorkflowTest {
     @Autowired ExecutionHooks hooks;
+    @Autowired ModelBudget modelBudget;
     @Autowired ConversationContextCache contextCache;
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
@@ -387,7 +388,14 @@ class ConversationWorkflowTest {
         try {
             var service =
                     new ConversationService(
-                            repository, live, policy, trips, transaction, hooks, contextCache);
+                            repository,
+                            live,
+                            policy,
+                            trips,
+                            transaction,
+                            modelBudget,
+                            hooks,
+                            contextCache);
             assertThatThrownBy(
                             () ->
                                     service.message(

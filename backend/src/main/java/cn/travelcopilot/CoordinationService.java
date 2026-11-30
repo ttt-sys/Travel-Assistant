@@ -27,6 +27,7 @@ public class CoordinationService {
     private final RemoteExpenseService remoteExpense;
     private final AuthService auth;
     private final TransactionTemplate transaction;
+    private final RuntimeGovernance governance;
     private final Validator validator;
     private final Clock clock;
     private final String mode;
@@ -41,6 +42,7 @@ public class CoordinationService {
             RemoteExpenseService remoteExpense,
             AuthService auth,
             TransactionTemplate transaction,
+            RuntimeGovernance governance,
             Validator validator,
             @Qualifier("coordinationClock") Clock clock,
             @Value("${travel.ai.mode:DEMO}") String mode) {
@@ -52,7 +54,8 @@ public class CoordinationService {
         this.advisors = advisors;
         this.remoteExpense = remoteExpense;
         this.auth = auth;
-        this.transaction = transaction;
+        this.transaction = RuntimeGovernance.readCommitted(transaction);
+        this.governance = governance;
         this.validator = validator;
         this.clock = clock;
         this.mode = mode;
@@ -74,6 +77,7 @@ public class CoordinationService {
     }
 
     private View create(Actor actor, String tripId, StartInput input) {
+        governance.lock(actor, "COORDINATION");
         Run replay = repository.findRequest(actor, input.requestId());
         if (replay != null) {
             authorize(actor, replay);
@@ -134,6 +138,8 @@ public class CoordinationService {
         } else if (route.intent() == Intent.REPLAN) prepareChanges(run, trip, input);
         else if (route.intent() == Intent.PLAN)
             TripService.state(trip, Status.DRAFT, Status.REJECTED);
+        if (run.status != State.SUCCEEDED)
+            governance.admit(actor, "COORDINATION", run.id, tripId, null);
         repository.insert(run);
         return run.view();
     }

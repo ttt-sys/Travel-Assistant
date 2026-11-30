@@ -24,6 +24,7 @@ public class RemoteExpenseService {
     private final AuthService auth;
     private final A2aExpenseClient client;
     private final TransactionTemplate transaction;
+    private final RuntimeGovernance governance;
     private final Validator validator;
     private final JsonCodec json;
 
@@ -34,6 +35,7 @@ public class RemoteExpenseService {
             AuthService auth,
             A2aExpenseClient client,
             TransactionTemplate transaction,
+            RuntimeGovernance governance,
             Validator validator,
             ObjectMapper mapper) {
         this.repository = repository;
@@ -41,7 +43,8 @@ public class RemoteExpenseService {
         this.attachments = attachments;
         this.auth = auth;
         this.client = client;
-        this.transaction = transaction;
+        this.transaction = RuntimeGovernance.readCommitted(transaction);
+        this.governance = governance;
         this.validator = validator;
         json = new JsonCodec(mapper);
     }
@@ -67,6 +70,7 @@ public class RemoteExpenseService {
         require(configured(), 503, "A2A_NOT_CONFIGURED", "尚未配置独立报销Agent");
         return transaction.execute(
                 tx -> {
+                    governance.lock(actor, "REMOTE_EXPENSE");
                     repository.lockOwner(actor);
                     Task prior = repository.findRequest(actor, input.requestId());
                     if (prior != null) {
@@ -83,6 +87,7 @@ public class RemoteExpenseService {
                     TripService.checkVersion(trip, input.version());
                     repository.capacity(actor);
                     String id = UUID.randomUUID().toString();
+                    governance.admit(actor, "REMOTE_EXPENSE", id, tripId, null);
                     Snapshot snapshot = snapshot(actor, trip, id);
                     repository.insert(actor, id, input, snapshot, System.currentTimeMillis());
                     return repository.owned(actor, id).view();
@@ -107,10 +112,12 @@ public class RemoteExpenseService {
     public View resume(Actor actor, String id) {
         return transaction.execute(
                 tx -> {
+                    governance.lock(actor, "REMOTE_EXPENSE");
                     repository.lockOwner(actor);
                     Task task = repository.owned(actor, id);
                     authorize(actor, task);
                     repository.capacity(actor);
+                    governance.admit(actor, "REMOTE_EXPENSE", id, task.view().tripId(), id);
                     repository.resume(task, System.currentTimeMillis());
                     return repository.owned(actor, id).view();
                 });
@@ -120,6 +127,7 @@ public class RemoteExpenseService {
     public View cancel(Actor actor, String id) {
         return transaction.execute(
                 tx -> {
+                    governance.lock(actor, "REMOTE_EXPENSE");
                     repository.lockOwner(actor);
                     Task task = repository.owned(actor, id);
                     authorize(actor, task);

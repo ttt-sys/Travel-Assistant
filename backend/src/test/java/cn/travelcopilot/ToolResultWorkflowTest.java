@@ -38,6 +38,7 @@ import java.util.UUID;
         })
 @AutoConfigureMockMvc
 class ToolResultWorkflowTest {
+    @Autowired RuntimeGovernance governance;
     @Autowired AgentRunService tasks;
     @Autowired AgentRunRepository repository;
     @Autowired TripService trips;
@@ -164,6 +165,7 @@ class ToolResultWorkflowTest {
                         auth,
                         tools,
                         transaction,
+                        governance,
                         hooks,
                         customStore,
                         capabilities,

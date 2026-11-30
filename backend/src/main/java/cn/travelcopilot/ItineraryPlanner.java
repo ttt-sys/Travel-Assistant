@@ -13,7 +13,6 @@ import org.springframework.stereotype.Service;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -52,15 +51,21 @@ public class ItineraryPlanner {
 
     /** 同步规划最多等待模型 45 秒。LIVE 失败明确报错，不悄悄替换成演示结果。 */
     public List<Plan> plan(TripInput request) {
+        return planWithUsage(request, 1024).plans();
+    }
+
+    /** 返回供应商报告用量；缺失用量保持未知，不推算为零。 */
+    public ModelPlans planWithUsage(TripInput request, int maxOutputTokens) {
         List<Plan> candidates = candidates(request);
-        if ("DEMO".equals(mode)) return candidates;
+        if ("DEMO".equals(mode))
+            return new ModelPlans(candidates, new ConversationModels.Usage(0L, 0L));
         require("LIVE".equals(mode), 503, "AI_CONFIG", "AI_MODE 只支持 DEMO 或 LIVE");
         require(
                 !apiKey.isBlank() && !model.isBlank(),
                 503,
                 "AI_CONFIG",
                 "请配置 AI_API_KEY 和 AI_MODEL 后使用真实模型");
-        return rankWithModel(request, candidates);
+        return rankWithModel(request, candidates, maxOutputTokens);
     }
 
     private List<Plan> candidates(TripInput request) {
@@ -137,7 +142,8 @@ public class ItineraryPlanner {
         return plans;
     }
 
-    private List<Plan> rankWithModel(TripInput request, List<Plan> candidates) {
+    private ModelPlans rankWithModel(
+            TripInput request, List<Plan> candidates, int maxOutputTokens) {
         try {
             String instruction =
                     "你是差旅方案推荐助手。输入的 purpose 和 preferences"
@@ -160,12 +166,19 @@ public class ItineraryPlanner {
                                     model,
                                     "temperature",
                                     0.2,
+                                    "max_tokens",
+                                    maxOutputTokens,
                                     "response_format",
                                     Map.of("type", "json_object"),
                                     "messages",
                                     List.of(
                                             Map.of("role", "system", "content", instruction),
                                             Map.of("role", "user", "content", input))));
+            require(
+                    payload.getBytes(java.nio.charset.StandardCharsets.UTF_8).length <= 65536,
+                    422,
+                    "AI_INPUT_LIMIT",
+                    "模型请求超过64KiB");
             URI endpoint = URI.create(baseUrl.replaceAll("/+$", "") + "/chat/completions");
             require(
                     "https".equals(endpoint.getScheme())
@@ -175,14 +188,15 @@ public class ItineraryPlanner {
                     "AI_CONFIG",
                     "远程模型地址必须使用 HTTPS");
             var response =
-                    http.send(
+                    BoundedModelHttp.send(
+                            http,
                             HttpRequest.newBuilder(endpoint)
                                     .timeout(Duration.ofSeconds(45))
                                     .header("Authorization", "Bearer " + apiKey)
                                     .header("Content-Type", "application/json")
                                     .POST(HttpRequest.BodyPublishers.ofString(payload))
                                     .build(),
-                            HttpResponse.BodyHandlers.ofString());
+                            Duration.ofSeconds(45));
             require(response.statusCode() == 200, 502, "AI_UNAVAILABLE", "模型服务返回异常，请检查模型配置或稍后重试");
             require(response.body().length() < 100000, 502, "AI_INVALID", "模型返回内容过长");
             JsonNode root = json.readTree(response.body());
@@ -224,7 +238,11 @@ public class ItineraryPlanner {
                                 original.compliant(),
                                 original.violations()));
             }
-            return ranked;
+            return new ModelPlans(
+                    ranked,
+                    new ConversationModels.Usage(
+                            token(root.path("usage").path("prompt_tokens")),
+                            token(root.path("usage").path("completion_tokens"))));
         } catch (BusinessException ex) {
             throw ex;
         } catch (InterruptedException ex) {
@@ -235,4 +253,12 @@ public class ItineraryPlanner {
             throw new BusinessException(502, "AI_UNAVAILABLE", "模型连接或结构化解析失败，请检查配置并重试", ex);
         }
     }
+
+    private Long token(JsonNode node) {
+        return node.isIntegralNumber() && node.canConvertToLong() && node.longValue() >= 0
+                ? node.longValue()
+                : null;
+    }
+
+    public record ModelPlans(List<Plan> plans, ConversationModels.Usage usage) {}
 }

@@ -16,7 +16,6 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 
 /** 本人会话入口。SSE发送真实处理阶段与已校验结果，不伪装成模型逐token输出。 */
 @RestController
@@ -110,8 +109,11 @@ public class ConversationController {
                     "error",
                     Map.of("code", ex.code, "message", ex.getMessage(), "status", ex.status));
         } catch (Exception ex) {
-            String trace = UUID.randomUUID().toString();
-            LOG.error("Conversation stream failure traceId={}", trace, ex);
+            String trace = RuntimeGovernance.traceId();
+            LOG.error(
+                    "Conversation stream failure traceId={} type={}",
+                    trace,
+                    ex.getClass().getSimpleName());
             send(
                     response,
                     "error",

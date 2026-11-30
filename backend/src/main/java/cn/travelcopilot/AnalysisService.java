@@ -20,6 +20,7 @@ public class AnalysisService {
     private final TripRepository trips;
     private final AnalysisSandbox sandbox;
     private final TransactionTemplate transaction;
+    private final RuntimeGovernance governance;
     private final JsonCodec json;
 
     public AnalysisService(
@@ -27,11 +28,13 @@ public class AnalysisService {
             TripRepository trips,
             AnalysisSandbox sandbox,
             TransactionTemplate transaction,
+            RuntimeGovernance governance,
             ObjectMapper mapper) {
         this.repository = repository;
         this.trips = trips;
         this.sandbox = sandbox;
-        this.transaction = transaction;
+        this.transaction = RuntimeGovernance.readCommitted(transaction);
+        this.governance = governance;
         this.json = new JsonCodec(mapper);
     }
 
@@ -46,6 +49,7 @@ public class AnalysisService {
         employee(actor);
         return transaction.execute(
                 tx -> {
+                    governance.lock(actor, "ANALYSIS");
                     repository.lockOwner(actor);
                     Task prior = repository.byRequest(actor, input.requestId());
                     if (prior != null) {
@@ -68,6 +72,7 @@ public class AnalysisService {
                     repository.checkCapacity(actor);
                     Snapshot snapshot = snapshot(trip, input.kind());
                     String id = UUID.randomUUID().toString();
+                    governance.admit(actor, "ANALYSIS", id, tripId, null);
                     repository.insert(
                             actor, tripId, input, snapshot, id, System.currentTimeMillis());
                     return repository.owned(actor, id).view();
@@ -93,6 +98,7 @@ public class AnalysisService {
         Task task =
                 transaction.execute(
                         tx -> {
+                            governance.lock(actor, "ANALYSIS");
                             repository.lockOwner(actor);
                             Task current = repository.owned(actor, id);
                             repository.cancel(current, System.currentTimeMillis());
@@ -108,9 +114,11 @@ public class AnalysisService {
         requireConfigured();
         return transaction.execute(
                 tx -> {
+                    governance.lock(actor, "ANALYSIS");
                     repository.lockOwner(actor);
                     Task task = repository.owned(actor, id);
                     repository.checkCapacity(actor);
+                    governance.admit(actor, "ANALYSIS", id, task.view().tripId(), id);
                     repository.retry(task, System.currentTimeMillis());
                     return repository.owned(actor, id).view();
                 });

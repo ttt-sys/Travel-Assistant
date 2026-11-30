@@ -12,6 +12,7 @@ const router = createRouter({
   routes: [
     { path: '/', component: WorkspaceHome },
     { path: '/new', component: () => import('./TripForm.vue') },
+    { path: '/runtime', component: () => import('./RuntimeView.vue') },
     { path: '/tasks', component: () => import('./TaskCenter.vue') },
     { path: '/assistant', component: () => import('./ConversationView.vue') },
     { path: '/knowledge', component: () => import('./KnowledgeView.vue') },

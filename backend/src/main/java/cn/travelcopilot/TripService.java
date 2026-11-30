@@ -19,16 +19,19 @@ import java.util.UUID;
 public class TripService {
     private final TripRepository repository;
     private final TransactionTemplate transaction;
+    private final ModelBudget modelBudget;
     private final ItineraryPlanner planner;
     private final PolicyRules policies;
 
     public TripService(
             TripRepository repository,
             TransactionTemplate transaction,
+            ModelBudget modelBudget,
             ItineraryPlanner planner,
             PolicyRules policies) {
         this.repository = repository;
         this.transaction = transaction;
+        this.modelBudget = modelBudget;
         this.planner = planner;
         this.policies = policies;
     }
@@ -138,7 +141,15 @@ public class TripService {
         state(original, Status.DRAFT, Status.REJECTED);
         List<Plan> plans;
         try {
-            plans = planner.plan(original.request);
+            plans =
+                    modelBudget
+                            .execute(
+                                    actor,
+                                    id,
+                                    "ITINERARY_RANK",
+                                    limit -> planner.planWithUsage(original.request, limit),
+                                    ItineraryPlanner.ModelPlans::usage)
+                            .plans();
         } catch (BusinessException ex) {
             transaction.executeWithoutResult(
                     tx -> {
