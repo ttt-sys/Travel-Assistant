@@ -78,9 +78,23 @@ defineProps<{ run: CoordinationRun }>()
             模型调用 {{ node.modelCalls }} 次 · 模型费用 {{ money(node.costCents) }}（演示模式）
           </p>
           <p>允许能力：{{ node.tools.join('、') }}</p>
-          <p v-if="node.plannerRunId">规划子任务：{{ node.plannerRunId }}</p>
+          <p v-if="node.plannerRunId">
+            <RouterLink
+              :to="{
+                path: `/trips/${run.workTripId}`,
+                query: { planner: node.plannerRunId, tab: 'itinerary' },
+              }"
+              >查看规划子任务 →</RouterLink
+            >
+          </p>
           <p v-if="node.remoteRunId">
-            独立报销任务：{{ node.remoteRunId }}。在「预订与费用」中查看进度、恢复原任务或下载结果。
+            <RouterLink
+              :to="{
+                path: `/trips/${run.workTripId}`,
+                query: { remote: node.remoteRunId, tab: 'expense' },
+              }"
+              >查看独立报销任务或恢复执行 →</RouterLink
+            >
           </p>
           <p v-if="node.errorCode">错误代码：{{ node.errorCode }}</p>
         </details>

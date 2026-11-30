@@ -33,7 +33,15 @@ const loading = ref(true)
 const busy = ref('')
 const agentBusy = ref(false)
 const error = ref('')
-const tab = ref('itinerary')
+const tab = computed({
+  get: () =>
+    ['itinerary', 'expense', 'analysis'].includes(String(route.query.tab))
+      ? String(route.query.tab)
+      : 'itinerary',
+  set: (value: string) => {
+    void router.replace({ query: { ...route.query, tab: value } })
+  },
+})
 const approvalNote = ref('')
 const financeNote = ref('')
 const fulfillment = ref<Fulfillment | null>(null)

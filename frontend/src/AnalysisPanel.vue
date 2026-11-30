@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue'
+import { onMounted, onUnmounted, ref, watch } from 'vue'
 import { api, attachmentRequest } from './api'
+import { useTaskLocation } from './task-location'
 import { money, dateTime, type Trip } from './types'
 
 type Kind = 'BUDGET_COMPARISON' | 'EXPENSE_SUMMARY'
 type State = 'QUEUED' | 'RUNNING' | 'SUCCEEDED' | 'FAILED' | 'CANCELLED' | 'EXPIRED'
 interface Task {
   id: string
+  tripId: string
   tripVersion: number
   kind: Kind
   status: State
@@ -25,6 +27,7 @@ const categoryNames: Record<string, string> = {
   OTHER: '其他',
 }
 const props = defineProps<{ trip: Trip }>()
+const location = useTaskLocation('analysis')
 const tasks = ref<Task[]>([])
 const configured = ref(false)
 const loaded = ref(false)
@@ -64,6 +67,13 @@ async function load() {
     api<Task[]>(`/trips/${props.trip.id}/analysis-tasks`),
   ])
   if (disposed) return
+  const id = location.selectedId.value
+  if (id && !history.some((task) => task.id === id)) {
+    const task = await api<Task>(`/analysis-tasks/${encodeURIComponent(id)}`)
+    if (disposed) return
+    if (task.tripId !== props.trip.id) throw new Error('任务不属于当前申请，请从任务中心重新打开')
+    history.unshift(task)
+  }
   configured.value = config.configured
   tasks.value = history
   loaded.value = true
@@ -105,6 +115,7 @@ async function show(task: Task) {
     if (!disposed) {
       preview.value = result
       previewTask.value = task
+      location.remember(task.id)
     }
   })
 }
@@ -127,6 +138,9 @@ async function poll() {
     await action(load)
   if (!disposed) timer = window.setTimeout(poll, 2500)
 }
+watch(location.selectedId, () => {
+  if (!busy.value) void action(load)
+})
 onMounted(async () => {
   await action(load)
   if (!disposed) timer = window.setTimeout(poll, 2500)
@@ -175,7 +189,14 @@ onUnmounted(() => {
       还没有生成过报表。生成后可以在这里查看进度、预览和下载。
     </div>
     <ol class="analysis-history" aria-live="polite">
-      <li v-for="task in tasks" :key="task.id">
+      <li
+        v-for="task in tasks"
+        :key="task.id"
+        :class="{ located: location.selectedId.value === task.id }"
+      >
+        <p v-if="location.selectedId.value === task.id" class="muted">
+          当前定位任务 · {{ task.id }}
+        </p>
         <div class="analysis-heading">
           <strong>{{ kinds[task.kind] }}</strong
           ><el-tag
@@ -247,6 +268,11 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
+.located {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  overflow-wrap: anywhere;
+}
 .analysis-panel {
   display: grid;
   gap: 16px;

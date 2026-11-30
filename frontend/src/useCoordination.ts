@@ -1,9 +1,11 @@
 import { onBeforeUnmount, ref, watch } from 'vue'
 import { api } from './api'
+import { useTaskLocation } from './task-location'
 import { isCoordinating, type CoordinationInput, type CoordinationRun } from './coordination'
 
 /** 单一轮询链，切换申请/任务及卸载后忽略迟到结果；失败保留输入与幂等键。 */
 export function useCoordination(tripId: () => string, updated: () => void) {
+  const location = useTaskLocation('coordination')
   const runs = ref<CoordinationRun[]>([])
   const run = ref<CoordinationRun | null>(null)
   const isLoading = ref(false)
@@ -45,9 +47,19 @@ export function useCoordination(tripId: () => string, updated: () => void) {
     try {
       const result = await api<CoordinationRun[]>(`/trips/${tripId()}/coordination-runs`)
       if (disposed || requestSequence !== sequence) return
-      const selectedId = run.value?.id
+      const selectedId = location.selectedId.value || run.value?.id
       runs.value = result
-      run.value = result.find((item) => item.id === selectedId) ?? result[0] ?? null
+      let selected = selectedId ? result.find((item) => item.id === selectedId) : result[0]
+      if (selectedId && !selected) {
+        selected = await api<CoordinationRun>(
+          `/coordination-runs/${encodeURIComponent(selectedId)}`,
+        )
+        if (disposed || requestSequence !== sequence) return
+        if (selected.sourceTripId !== tripId() && selected.workTripId !== tripId())
+          throw new Error('任务不属于当前申请，请从任务中心重新打开')
+      }
+      if (selected) save(selected)
+      else run.value = null
       schedulePoll()
     } catch (caught) {
       if (!disposed && requestSequence === sequence) error.value = (caught as Error).message
@@ -59,6 +71,7 @@ export function useCoordination(tripId: () => string, updated: () => void) {
     stopPolling()
     sequence++
     run.value = runs.value.find((item) => item.id === id) ?? null
+    location.remember(run.value?.id ?? null)
     schedulePoll()
   }
   async function submit(input: CoordinationInput) {
@@ -75,6 +88,7 @@ export function useCoordination(tripId: () => string, updated: () => void) {
       )
       if (disposed || requestSequence !== sequence) return false
       save(result)
+      location.remember(result.id)
       schedulePoll()
       return true
     } catch (caught) {
@@ -119,6 +133,12 @@ export function useCoordination(tripId: () => string, updated: () => void) {
     },
     { immediate: true },
   )
+  watch(location.selectedId, (id) => {
+    if (id && id !== run.value?.id) {
+      run.value = null
+      void load()
+    }
+  })
   onBeforeUnmount(() => {
     disposed = true
     sequence++

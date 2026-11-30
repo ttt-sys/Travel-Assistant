@@ -52,8 +52,13 @@ public class ApiErrors {
 
     @ExceptionHandler(Exception.class)
     ResponseEntity<?> unexpected(Exception ex) {
-        String traceId = UUID.randomUUID().toString();
-        LOG.error("Unhandled request failure traceId={}", traceId, ex);
+        String traceId = org.slf4j.MDC.get("traceId");
+        if (traceId == null) traceId = UUID.randomUUID().toString();
+        // 驱动及外部客户端异常消息可能带SQL参数或响应正文；默认日志只保留类型与追踪号。
+        LOG.error(
+                "Unhandled request failure traceId={} exceptionType={}",
+                traceId,
+                ex.getClass().getName());
         return ResponseEntity.internalServerError()
                 .body(
                         Map.of(

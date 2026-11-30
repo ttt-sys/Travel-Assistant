@@ -51,6 +51,57 @@ public class TripRepository {
                 args.toArray());
     }
 
+    /** 权限范围内搜索全部申请，先筛选再分页；关键词按字面匹配，不把%与_当作通配符。 */
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public WorkspaceModels.Page<Trip> search(Actor actor, int page, String state, String query) {
+        require(page >= 0 && page <= 1000, 400, "INVALID_PAGE", "页码范围为0–1000");
+        require(
+                java.util.Set.of("ALL", "PENDING", "COMPLETED").contains(state),
+                400,
+                "INVALID_FILTER",
+                "申请状态筛选不正确");
+        require(query != null && query.length() <= 100, 400, "INVALID_INPUT", "关键词最多100个字符");
+        var args = new ArrayList<Object>();
+        String condition = scope(actor, args);
+        if (state.equals("COMPLETED")) condition += " AND status='COMPLETED'";
+        if (state.equals("PENDING")) {
+            condition +=
+                    switch (actor.role()) {
+                        case MANAGER -> " AND status='SUBMITTED'";
+                        case FINANCE -> " AND status='EXPENSE_SUBMITTED'";
+                        default ->
+                                " AND status IN"
+                                    + " ('DRAFT','REJECTED','APPROVED','BOOKING_UNKNOWN','BOOKED','EXPENSE_REJECTED')";
+                    };
+        }
+        if (!query.isBlank()) {
+            String literal =
+                    "%"
+                            + query.trim().replace("!", "!!").replace("%", "!%").replace("_", "!_")
+                            + "%";
+            condition +=
+                    " AND (origin LIKE ? ESCAPE '!' OR destination LIKE ? ESCAPE '!' OR purpose"
+                        + " LIKE ? ESCAPE '!' OR owner_name LIKE ? ESCAPE '!')";
+            for (int index = 0; index < 4; index++) args.add(literal);
+        }
+        long total =
+                jdbc.queryForObject(
+                        "SELECT COUNT(*) FROM travel_application WHERE " + condition,
+                        Long.class,
+                        args.toArray());
+        args.add(page * 50);
+        List<Trip> rows =
+                jdbc.query(
+                        "SELECT "
+                                + APPLICATION_COLUMNS
+                                + " FROM travel_application WHERE "
+                                + condition
+                                + " ORDER BY created_at_ms DESC,id LIMIT 50 OFFSET ?",
+                        (rs, n) -> read(rs),
+                        args.toArray());
+        return new WorkspaceModels.Page<>(rows, total, page, 50);
+    }
+
     /** 不可见与不存在统一404。lock=true仅由外层写事务使用；子表在同一事务快照内读取。 */
     @Transactional(isolation = Isolation.REPEATABLE_READ)
     public Trip get(String id, Actor actor, boolean lock) {

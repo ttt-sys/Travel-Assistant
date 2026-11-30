@@ -6,19 +6,18 @@ import 'element-plus/dist/index.css'
 import './style.css'
 import App from './App.vue'
 import WorkspaceHome from './WorkspaceHome.vue'
-import TripForm from './TripForm.vue'
-import TripDetail from './TripDetail.vue'
 
 const router = createRouter({
   history: createWebHashHistory(),
   routes: [
     { path: '/', component: WorkspaceHome },
-    { path: '/new', component: TripForm },
+    { path: '/new', component: () => import('./TripForm.vue') },
+    { path: '/tasks', component: () => import('./TaskCenter.vue') },
     { path: '/assistant', component: () => import('./ConversationView.vue') },
     { path: '/knowledge', component: () => import('./KnowledgeView.vue') },
     { path: '/capabilities', component: () => import('./CapabilitiesView.vue') },
-    { path: '/trips/:id/edit', component: TripForm },
-    { path: '/trips/:id', component: TripDetail },
+    { path: '/trips/:id/edit', component: () => import('./TripForm.vue') },
+    { path: '/trips/:id', component: () => import('./TripDetail.vue') },
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
 })

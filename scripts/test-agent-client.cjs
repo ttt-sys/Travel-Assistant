@@ -41,6 +41,7 @@ function loadSource(filename, dependencies, extra = {}) {
       fetch,
       sessionStorage,
       AbortSignal,
+      Error,
       TextDecoder,
       console,
       ...extra,
@@ -117,6 +118,14 @@ async function main() {
     lastEventSequence: 14,
     createdAt: event.at,
   }
+  const location = {
+    selectedId: { value: '' },
+    remember(id) {
+      this.selectedId.value = id ?? ''
+    },
+  }
+  let routeWatcher
+  let apiResponse = async () => completed
   const composable = loadSource(
     'useAgentRun.ts',
     {
@@ -127,10 +136,13 @@ async function main() {
             return read()
           },
         }),
-        watch: () => {},
+        watch: (source, callback) => {
+          if (source === location.selectedId) routeWatcher = callback
+        },
         onBeforeUnmount: () => {},
       },
-      './api': { api: async () => completed, ApiError, user },
+      './api': { api: (...args) => apiResponse(...args), ApiError, user },
+      './task-location': { useTaskLocation: () => location },
       './agent-run': {
         isRunActive: helpers.isRunActive,
         streamRunEvents: () => new Promise(() => {}),
@@ -158,6 +170,35 @@ async function main() {
   assert.equal(state.run.value.status, 'SUCCEEDED')
   assert.equal(saved, true)
   console.log('PASS: confirmed save releases busy state before reconnect and notifies parent')
+
+  const historical = { ...completed, id: 'historical-run', tripId: 'trip-test' }
+  location.selectedId.value = historical.id
+  apiResponse = async (url) => (url.startsWith('/trips/') ? [] : historical)
+  routeWatcher(historical.id)
+  await state.loadRuns()
+  assert.equal(state.run.value.id, historical.id)
+  assert.equal(state.runs.value[0].id, historical.id)
+  console.log('PASS: route selection reads a historical task outside the recent list')
+
+  location.selectedId.value = 'foreign-run'
+  apiResponse = async (url) =>
+    url.startsWith('/trips/') ? [] : { ...historical, id: 'foreign-run', tripId: 'different-trip' }
+  routeWatcher('foreign-run')
+  await state.loadRuns()
+  assert.equal(state.run.value, null)
+  assert.match(state.error.value, /不属于当前申请/)
+  console.log('PASS: foreign-trip route selection does not retain the previous task')
+
+  location.selectedId.value = 'missing-run'
+  apiResponse = async (url) => {
+    if (url.startsWith('/trips/')) return []
+    throw new ApiError('NOT_FOUND', '任务不存在或不可见', 404)
+  }
+  routeWatcher('missing-run')
+  await state.loadRuns()
+  assert.equal(state.run.value, null)
+  assert.match(state.error.value, /不可见/)
+  console.log('PASS: missing route selection keeps an explicit error with no stale task')
 }
 main().catch((error) => {
   console.error(error)

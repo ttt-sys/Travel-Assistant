@@ -1,5 +1,6 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { api, ApiError, user } from './api'
+import { useTaskLocation } from './task-location'
 import { isRunActive, streamRunEvents, type AgentRun, type RunEvent } from './agent-run'
 
 interface RunPanelProps {
@@ -14,6 +15,7 @@ interface RunPanelProps {
  * 页面刷新只读取已有任务；创建只由用户操作触发。离开页面停止订阅，不取消后台任务。
  */
 export function useAgentRun(props: RunPanelProps, onSaved: () => void) {
+  const location = useTaskLocation('planner')
   const runs = ref<AgentRun[]>([])
   const run = ref<AgentRun | null>(null)
   const events = ref<RunEvent[]>([])
@@ -123,10 +125,11 @@ export function useAgentRun(props: RunPanelProps, onSaved: () => void) {
     }
   }
 
-  function selectRun(value: AgentRun) {
+  function selectRun(value: AgentRun, remember = true) {
     stopSubscription()
     selectionGeneration++
     run.value = value
+    if (remember) location.remember(value.id)
     events.value = []
     error.value = ''
     connectionError.value = ''
@@ -144,10 +147,17 @@ export function useAgentRun(props: RunPanelProps, onSaved: () => void) {
       const loaded = await api<AgentRun[]>(`/trips/${tripId}/agent-runs`)
       if (disposed || generation !== listGeneration || tripId !== props.tripId) return
       runs.value = loaded
-      const selected = loaded.find((item) => item.id === run.value?.id) ?? loaded[0]
+      const id = location.selectedId.value || run.value?.id
+      let selected = id ? loaded.find((item) => item.id === id) : loaded[0]
+      if (id && !selected) {
+        selected = await api<AgentRun>(`/agent-runs/${encodeURIComponent(id)}`)
+        if (disposed || generation !== listGeneration) return
+        if (selected.tripId !== tripId) throw new Error('任务不属于当前申请，请从任务中心重新打开')
+        runs.value = [selected, ...loaded]
+      }
       if (selected) {
         if (run.value?.id === selected.id) updateRun(selected)
-        else selectRun(selected)
+        else selectRun(selected, false)
       }
     } catch (failure) {
       if (!disposed && generation === listGeneration)
@@ -229,6 +239,16 @@ export function useAgentRun(props: RunPanelProps, onSaved: () => void) {
     },
     { immediate: true },
   )
+  watch(location.selectedId, (id) => {
+    if (id && id !== run.value?.id) {
+      stopSubscription()
+      selectionGeneration++
+      run.value = null
+      events.value = []
+      connection.value = 'idle'
+      void loadRuns()
+    }
+  })
   onBeforeUnmount(() => {
     disposed = true
     selectionGeneration++

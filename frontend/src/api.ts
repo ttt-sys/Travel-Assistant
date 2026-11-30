@@ -8,8 +8,9 @@ export class ApiError extends Error {
     public code: string,
     message: string,
     public status: number,
+    public traceId?: string,
   ) {
-    super(message)
+    super(traceId ? `${message}（追踪号：${traceId}）` : message)
   }
 }
 /** 统一请求边界。令牌保存在当前标签页，401 时清理会话并由界面显示登录页。 */
@@ -37,6 +38,7 @@ export async function api<T>(path: string, method = 'GET', body?: unknown): Prom
         data.code ?? 'REQUEST_FAILED',
         data.message ?? '请求失败，请重试',
         response.status,
+        response.headers.get('X-Trace-Id') ?? undefined,
       )
     }
     return data as T

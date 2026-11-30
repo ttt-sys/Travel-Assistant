@@ -2,7 +2,7 @@
 
 Java + Vue 企业差旅工作台。已实现数据与组织权限、对话草稿、受控工具与持久化任务，已支持审批等待、独立模拟供应商、分项预订补偿、私有凭证、政策知识库、协作路由与受控重规划，以及显式出行偏好、有界上下文和调用记录。
 
-各阶段说明：[第1阶段](docs/PHASE1.md)、[第2阶段](docs/PHASE2.md)、[第3阶段](docs/PHASE3.md)、[第4阶段](docs/PHASE4.md)、[第5阶段](docs/PHASE5.md)、[第6阶段](docs/PHASE6.md)、[第7阶段](docs/PHASE7.md)、[第8阶段：Skill与MCP](docs/PHASE8.md)、[第9阶段：报表任务与容器适配](docs/PHASE9.md)、[第10阶段：独立报销Agent与A2A](docs/PHASE10.md)。当前默认运行MySQL；保留H2轻量模式。模型继续演示模式，没有外部模型联调。第9阶段代码与接口已提供，默认沙箱关闭；真实容器隔离仍待环境配置后验收。
+各阶段说明：[第1阶段](docs/PHASE1.md)、[第2阶段](docs/PHASE2.md)、[第3阶段](docs/PHASE3.md)、[第4阶段](docs/PHASE4.md)、[第5阶段](docs/PHASE5.md)、[第6阶段](docs/PHASE6.md)、[第7阶段](docs/PHASE7.md)、[第8阶段：Skill与MCP](docs/PHASE8.md)、[第9阶段：报表任务与容器适配](docs/PHASE9.md)、[第10阶段：独立报销Agent与A2A](docs/PHASE10.md)、[第11阶段：工作台与运行治理（进行中）](docs/PHASE11.md)。当前默认运行MySQL；保留H2轻量模式。模型继续演示模式，没有外部模型联调。第9阶段代码与接口已提供，默认沙箱关闭；真实容器隔离仍待环境配置后验收。
 
 **已实现**：员工申请 → 行程推荐 → 经理审批 → 模拟预订 → 费用登记 → 财务审核归档。包含审批退回、报销退回重提、预算拦截、预订超时查询和库存不足重试。
 

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { api, attachmentRequest } from './api'
+import { useTaskLocation } from './task-location'
 import { dateTime, money, type Trip } from './types'
 
 type State =
@@ -23,6 +24,7 @@ interface Review {
 }
 interface Task {
   id: string
+  tripId: string
   tripVersion: number
   status: State
   remoteTaskId: string | null
@@ -40,7 +42,11 @@ const loaded = ref(false)
 const busy = ref(false)
 const error = ref('')
 const connection = ref('')
-const selectedId = ref<string | null>(null)
+const location = useTaskLocation('remote')
+const selectedId = computed({
+  get: () => location.selectedId.value || null,
+  set: location.remember,
+})
 const selected = computed(() => tasks.value.find((task) => task.id === selectedId.value))
 const names: Record<State, string> = {
   QUEUED: '等待委派',
@@ -93,6 +99,13 @@ async function load() {
     api<Task[]>(`/trips/${props.trip.id}/remote-expense-runs`),
   ])
   if (disposed) return
+  const id = selectedId.value
+  if (id && !history.some((task) => task.id === id)) {
+    const task = await api<Task>(`/remote-expense-runs/${encodeURIComponent(id)}`)
+    if (disposed) return
+    if (task.tripId !== props.trip.id) throw new Error('任务不属于当前申请，请从任务中心重新打开')
+    history.unshift(task)
+  }
   configured.value = config.configured
   tasks.value = history
   loaded.value = true
@@ -157,6 +170,9 @@ watch(
     if (active) void action(load)
   },
 )
+watch(location.selectedId, () => {
+  if (!busy.value) void action(load)
+})
 onMounted(async () => {
   await action(load)
   if (!disposed) timer = window.setTimeout(poll, 2000)
@@ -199,7 +215,8 @@ onUnmounted(() => {
       还没有核对记录。即使材料未齐，也可以先核对缺少哪些内容。
     </p>
     <ol class="history" aria-live="polite">
-      <li v-for="task in tasks" :key="task.id">
+      <li v-for="task in tasks" :key="task.id" :class="{ located: selectedId === task.id }">
+        <p v-if="selectedId === task.id" class="muted">当前定位任务 · {{ task.id }}</p>
         <div class="heading">
           <strong>申请版本 {{ task.tripVersion }} · 报销核对</strong>
           <el-tag
@@ -287,6 +304,11 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
+.located {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  overflow-wrap: anywhere;
+}
 .remote-expense {
   display: grid;
   gap: 16px;

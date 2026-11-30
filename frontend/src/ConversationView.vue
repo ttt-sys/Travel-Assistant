@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onBeforeUnmount, ref } from 'vue'
+import { computed, nextTick, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { useTaskLocation } from './task-location'
 import { ChatDotRound, Plus, Right, Refresh, Edit } from '@element-plus/icons-vue'
 import { api, streamConversation, user } from './api'
 import { dateTime, money, type Trip } from './types'
@@ -17,6 +18,7 @@ import DraftEditor from './DraftEditor.vue'
 import MemoryPanel from './MemoryPanel.vue'
 
 const router = useRouter()
+const location = useTaskLocation('conversation')
 const conversation = ref<Conversation | null>(null)
 const history = ref<ConversationSummary[]>([])
 const page = ref(0)
@@ -30,6 +32,7 @@ const stage = ref('')
 const mode = ref('DEMO')
 const timeline = ref<HTMLElement>()
 let active = true
+let selectionGeneration = 0
 let controller: AbortController | undefined
 let pending: MessageInput | undefined
 const draft = computed(() => conversation.value?.draft)
@@ -43,25 +46,30 @@ async function loadHistory() {
 }
 async function select(id: string) {
   if (busy.value) return
+  const generation = ++selectionGeneration
   loading.value = true
   error.value = ''
   editing.value = false
   try {
     const result = await api<Conversation>(`/conversations/${id}`)
-    if (active) {
+    if (active && generation === selectionGeneration) {
       conversation.value = result
+      location.remember(result.id)
       content.value = ''
       pending = undefined
       await scrollToEnd()
     }
   } catch (failure) {
-    if (active) error.value = (failure as Error).message
+    if (active && generation === selectionGeneration) error.value = (failure as Error).message
   } finally {
-    if (active) loading.value = false
+    if (active && generation === selectionGeneration) loading.value = false
   }
 }
 function newConversation() {
+  selectionGeneration++
+  loading.value = false
   conversation.value = null
+  location.remember(null)
   content.value = ''
   error.value = ''
   editing.value = false
@@ -98,6 +106,7 @@ async function send() {
   try {
     if (!conversation.value) conversation.value = await api<Conversation>('/conversations', 'POST')
     if (!active) return
+    location.remember(conversation.value.id)
     if (!pending || pending.content !== message || pending.version !== conversation.value.version)
       pending = {
         version: conversation.value.version,
@@ -166,6 +175,9 @@ async function confirmDraft() {
     if (active) busy.value = false
   }
 }
+watch(location.selectedId, (id) => {
+  if (id && id !== conversation.value?.id && !busy.value) void select(id)
+})
 onMounted(async () => {
   if (user.value?.role !== 'EMPLOYEE') {
     loading.value = false
@@ -176,7 +188,8 @@ onMounted(async () => {
     if (!active) return
     mode.value = config.aiMode
     await loadHistory()
-    if (active && history.value[0]) await select(history.value[0].id)
+    if (active && (location.selectedId.value || history.value[0]))
+      await select(location.selectedId.value || history.value[0]!.id)
   } catch (failure) {
     if (active) error.value = (failure as Error).message
   } finally {

@@ -163,7 +163,15 @@ onMounted(async () => {
         >对话式差旅助手</RouterLink
       >
       <RouterLink to="/knowledge" class="nav-item assistant-nav">差旅政策知识库</RouterLink>
-      <RouterLink v-if="['EMPLOYEE', 'ADMIN'].includes(user.role)" to="/capabilities" class="nav-item assistant-nav">差旅能力与工具</RouterLink>
+      <RouterLink
+        v-if="['EMPLOYEE', 'ADMIN'].includes(user.role)"
+        to="/capabilities"
+        class="nav-item assistant-nav"
+        >差旅能力与工具</RouterLink
+      >
+      <RouterLink v-if="user.role !== 'ADMIN'" to="/tasks" class="nav-item assistant-nav"
+        >任务中心</RouterLink
+      >
       <div class="sidebar-guide">
         <el-icon><CircleCheck /></el-icon><strong>流程始终可追溯</strong>
         <p>行程、审批、预订与费用<br />共同保存在一张差旅单中。</p>
@@ -194,9 +202,12 @@ onMounted(async () => {
         <RouterLink to="/">工作台</RouterLink
         ><RouterLink v-if="user.role === 'EMPLOYEE'" to="/assistant">差旅助手</RouterLink
         ><RouterLink to="/knowledge">政策知识库</RouterLink>
-        <RouterLink v-if="['EMPLOYEE', 'ADMIN'].includes(user.role)" to="/capabilities">能力与工具</RouterLink>
+        <RouterLink v-if="['EMPLOYEE', 'ADMIN'].includes(user.role)" to="/capabilities"
+          >能力与工具</RouterLink
+        >
+        <RouterLink v-if="user.role !== 'ADMIN'" to="/tasks">任务中心</RouterLink>
       </nav>
-      <main class="main-content"><RouterView :key="`${user.id}-${$route.fullPath}`" /></main>
+      <main class="main-content"><RouterView :key="`${user.id}-${$route.path}`" /></main>
     </section>
   </div>
 </template>
@@ -238,6 +249,7 @@ onMounted(async () => {
   }
   .mobile-workspace-nav {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
     padding: 0 16px;
     background: #fff;

@@ -1,54 +1,63 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { onBeforeUnmount, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { Plus, Search, ArrowRight, Refresh, Suitcase } from '@element-plus/icons-vue'
 import { api, user } from './api'
 import { money, statusNames, dateTime, type Trip } from './types'
 const router = useRouter()
+const route = useRoute()
 const rows = ref<Trip[]>([])
 const busy = ref(false)
 const error = ref('')
-const search = ref('')
+const search = ref(typeof route.query.query === 'string' ? route.query.query : '')
 const filter = ref('ALL')
 const page = ref(0)
-const pending = computed(() =>
-  user.value?.role === 'MANAGER'
-    ? ['SUBMITTED']
-    : user.value?.role === 'FINANCE'
-      ? ['EXPENSE_SUBMITTED']
-      : ['DRAFT', 'REJECTED', 'APPROVED', 'BOOKING_UNKNOWN', 'BOOKED', 'EXPENSE_REJECTED'],
-)
-const filtered = computed(() =>
-  rows.value.filter(
-    (t) =>
-      (filter.value === 'ALL' ||
-        (filter.value === 'PENDING'
-          ? pending.value.includes(t.status)
-          : t.status === 'COMPLETED')) &&
-      `${t.request.origin}${t.request.destination}${t.request.purpose}${t.ownerName}`.includes(
-        search.value,
-      ),
-  ),
-)
-const pendingCount = computed(
-  () => rows.value.filter((t) => pending.value.includes(t.status)).length,
-)
+const total = ref(0)
+let generation = 0
+let disposed = false
+/** 查询与计数均来自服务端；旧响应不会覆盖新筛选或卸载后的状态。 */
 async function load() {
+  const requestGeneration = ++generation
   busy.value = true
   error.value = ''
   try {
-    rows.value = await api<Trip[]>(`/trips?page=${page.value}`)
-  } catch (e) {
-    error.value = (e as Error).message
+    const params = new URLSearchParams({
+      page: String(page.value),
+      state: filter.value,
+      query: search.value,
+    })
+    const result = await api<{ items: Trip[]; total: number }>(`/workspace/trips?${params}`)
+    if (disposed || requestGeneration !== generation) return
+    rows.value = result.items
+    total.value = result.total
+  } catch (failure) {
+    if (!disposed && requestGeneration === generation) error.value = (failure as Error).message
   } finally {
-    busy.value = false
+    if (!disposed && requestGeneration === generation) busy.value = false
   }
 }
-async function changePage(delta: number) {
-  page.value += delta
-  await load()
+function navigate(nextPage = 0, state = filter.value) {
+  const target = { path: '/', query: { page: String(nextPage), state, query: search.value.trim() } }
+  if (router.resolve(target).fullPath === route.fullPath) void load()
+  else void router.push(target)
 }
-onMounted(load)
+watch(
+  () => route.fullPath,
+  () => {
+    const value = Number(route.query.page ?? 0)
+    page.value = Number.isInteger(value) && value >= 0 && value <= 1000 ? value : 0
+    filter.value = ['ALL', 'PENDING', 'COMPLETED'].includes(String(route.query.state))
+      ? String(route.query.state)
+      : 'ALL'
+    search.value = typeof route.query.query === 'string' ? route.query.query : ''
+    void load()
+  },
+  { immediate: true },
+)
+onBeforeUnmount(() => {
+  disposed = true
+  generation++
+})
 </script>
 <template>
   <div class="page-heading">
@@ -83,12 +92,9 @@ onMounted(load)
   </div>
   <div class="overview-line">
     <span
-      >本页申请 <strong>{{ rows.length }}</strong></span
-    ><span
-      >需要你处理 <strong class="teal">{{ pendingCount }}</strong></span
-    ><span
-      >已完成 <strong>{{ rows.filter((t) => t.status === 'COMPLETED').length }}</strong></span
-    ><small>每页最多 50 条</small>
+      >符合条件的申请 <strong>{{ total }}</strong></span
+    >
+    <small>在当前权限范围内查询全部记录 · 每页最多 50 条</small>
   </div>
   <section class="surface">
     <div class="list-toolbar">
@@ -101,24 +107,27 @@ onMounted(load)
           ]"
           :key="item.key"
           :class="{ active: filter === item.key }"
-          @click="filter = item.key"
+          @click="navigate(0, item.key)"
+          :aria-pressed="filter === item.key"
         >
           {{ item.label }}
         </button>
       </div>
-      <div class="search-group">
+      <form class="search-group" @submit.prevent="navigate()">
         <el-input
           v-model="search"
           placeholder="搜索城市、事由或申请人"
           :prefix-icon="Search"
           clearable
-          aria-label="搜索本页申请"
-        /><el-button :icon="Refresh" aria-label="刷新申请" :loading="busy" @click="load" />
-      </div>
+          aria-label="搜索全部可见申请"
+          maxlength="100"
+        /><el-button native-type="submit" :disabled="busy">搜索</el-button
+        ><el-button :icon="Refresh" aria-label="刷新申请" :loading="busy" @click="load" />
+      </form>
     </div>
     <el-alert v-if="error" :title="error" type="error" :closable="false" show-icon class="inset" />
     <div v-if="busy" class="empty-state" role="status">正在读取差旅申请…</div>
-    <div v-else-if="!filtered.length" class="empty-state">
+    <div v-else-if="!error && !rows.length" class="empty-state">
       <div class="empty-icon">
         <el-icon :size="34"><Suitcase /></el-icon>
       </div>
@@ -138,13 +147,13 @@ onMounted(load)
         >创建第一张申请</el-button
       >
     </div>
-    <div v-else class="trip-list">
+    <div v-else-if="!error" class="trip-list">
       <div class="table-heading">
         <span>行程 / 出行事由</span><span>出行日期</span><span>申请预算</span><span>处理状态</span
         ><span></span>
       </div>
       <button
-        v-for="trip in filtered"
+        v-for="trip in rows"
         :key="trip.id"
         class="trip-row"
         @click="router.push(`/trips/${trip.id}`)"
@@ -168,9 +177,13 @@ onMounted(load)
       </button>
     </div>
     <div class="pagination">
-      <el-button :disabled="page === 0 || busy" @click="changePage(-1)">上一页</el-button
+      <el-button :disabled="page === 0 || busy" @click="navigate(page - 1)">上一页</el-button
       ><span>第 {{ page + 1 }} 页</span
-      ><el-button :disabled="rows.length < 50 || busy" @click="changePage(1)">下一页</el-button>
+      ><el-button
+        :disabled="(page + 1) * 50 >= total || page >= 1000 || busy"
+        @click="navigate(page + 1)"
+        >下一页</el-button
+      >
     </div>
   </section>
   <div class="policy-strip">
