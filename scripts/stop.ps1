@@ -1,4 +1,4 @@
-﻿param([switch] $IncludeDatabase)
+﻿param([switch] $IncludeDatabase, [switch] $IncludeStorage)
 . "$PSScriptRoot/common.ps1"
 foreach ($service in @('frontend','backend','supplier')) {
     $ownedProcess = Get-OwnedProcess $service
@@ -12,3 +12,5 @@ foreach ($service in @('frontend','backend','supplier')) {
 }
 
 if ($IncludeDatabase) { & "$PSScriptRoot/mysql-local.ps1" -Action stop }
+
+if ($IncludeStorage) { & "$PSScriptRoot/storage-local.ps1" -Action stop }

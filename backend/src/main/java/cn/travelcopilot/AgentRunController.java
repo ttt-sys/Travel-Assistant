@@ -69,6 +69,17 @@ public class AgentRunController {
         return service.cancel(auth.actor(token), id);
     }
 
+    /** 私有结果仅通过本人认证接口读取；不返回对象路径或预签名链接。 */
+    @GetMapping("/agent-runs/{id}/results/{toolName}")
+    public org.springframework.http.ResponseEntity<com.fasterxml.jackson.databind.JsonNode> result(
+            @RequestHeader(value = "Authorization", required = false) String token,
+            @PathVariable String id,
+            @PathVariable String toolName) {
+        return org.springframework.http.ResponseEntity.ok()
+                .header("Cache-Control", "no-store")
+                .body(service.result(auth.actor(token), id, toolName));
+    }
+
     @PostMapping("/agent-runs/{id}/retry")
     public RunView retry(
             @RequestHeader(value = "Authorization", required = false) String token,

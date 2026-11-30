@@ -172,3 +172,20 @@ DEMO 选择器没有调用外部大模型，工具确实在本地执行并持久
 证据：`.run/phase7-final-build.log`、`.run/phase7-mysql.log`、`.run/phase7-ui-final.log`、`.run/memory-verification.json`。验收脚本：`scripts/verify-memory.mjs`。
 
 边界：当前为确定性上下文裁剪和结构化事实保留、本地有界缓存、实际持久化 Hook 元数据。Redis、大工具结果对象存储外置、真实模型摘要质量与成本收益评测仍待补充；不能将本次核心功能验证描述为原第7阶段全部技术选型均已落地。详见 [PHASE7.md](PHASE7.md)。
+
+## 第7阶段存储补充验证（2026-11-30）
+
+- H2 配置全量199项、MySQL配置全量199项，均0失败、错误、跳过。新增11项覆盖Redis缓存边界、私有对象引用、完整性、权限、事务外I/O、写入失败和损坏检查点恢复；原188项保留。总数包含纯逻辑、HTTP契约及独立H2迁移测试，不表示全部访问MySQL。
+- 真实Redis/MinIO另外执行2项ExternalStorageIT，0失败、错误、跳过：跨实例缓存命中、30秒TTL、用户隔离、损坏缓存降级；对象跨实例重读、匿名403、篡改后409。未使用Mock替代该两项中的Redis或MinIO。
+- Vue类型检查及生产构建通过，原有6项前端任务协议测试通过。仍有既有500kB包体积提示；本次没有改页面，也没有重复浏览器视觉验收。
+- MySQL + Redis + MinIO真实HTTP闭环通过：受控工具规划、局部重规划、制度核对、人工确认、经理审批、独立模拟供应商分项预订、凭证上传、报销辅助及财务归档。13轮长对话验证日期和预算保持不变，清空偏好后旧复用请求被拒绝。
+- 对象验收任务`4a78efc5-8f8f-4f54-bc6b-d8577231dd9a`的calculate_budget原JSON为7466字节，agent_step保存278字节的S3引用；四个小结果仍内联。此数字仅属于该样本，不代表全库压缩率。正式候选业务结构仍保存在数据库。
+- 实际停止Redis和MinIO后，原文接口返回503 TOOL_RESULT_STORAGE，已成功步骤及WAITING_USER保持不变；长对话流程仍通过，后端记录Redis降级。恢复存储后读取内容摘要一致，没有自动确认候选或重跑成功步骤。
+- 实际停止并重启应用、MySQL、Redis、MinIO，最终启动脚本确认就绪后的对象/检查点检查通过；单独重启存储和四次间隔15秒读取也通过。第1–6阶段历史订单、审批、报销、凭证、会话与父子任务，以及第7阶段偏好/草稿/Hook持久化检查通过。
+- 较早一次冷启动后的两次读取曾返回503，随后直接读取及复验成功；当时未记录底层异常类型，不能断言根因已修复。现已增加不含端点、对象键、原文和凭据的异常类型日志；重新加载应用后及最终冷启动未复现。没有据此给出生产稳定性或吞吐结论。
+- 修复本机Redis MSYS2发行版配置文件路径兼容，以及Windows PowerShell 5.1下MySQL未就绪stderr导致启动轮询中止。真实冷启动、PowerShell语法和UTF-8 BOM检查通过。
+- 最终追加异常类型日志后，11项针对性测试再次通过；第一次打包因运行中的Windows jar占用失败，停止项目应用后重新打包成功，最终运行的是新包。Java格式、脚本格式和实际差异检查通过。本次没有新增迁移，V1–V10保持不变。
+
+证据：`.run/phase7-storage-h2.log`、`.run/phase7-storage-mysql.log`、`.run/phase7-storage-external.log`、`.run/phase7-storage-live.log`、`.run/phase7-storage-outage.log`、`.run/phase7-storage-restart-history.log`、`.run/phase7-storage-restart-final.log`、`.run/phase7-storage-idle.log`、`.run/phase7-storage-final-package.log`、`.run/phase7-storage-repackage.log`。开发前源码和MySQL备份在`.backups/phase7-storage-20261130/`，均不提交。
+
+启动与恢复见[STORAGE.md](STORAGE.md)。模型继续DEMO，没有验证真实模型摘要质量、Token收益或真实供应商；无引用对象自动清理与生产保留策略尚未实现。Docker部署未实测，本次使用本机独立进程。

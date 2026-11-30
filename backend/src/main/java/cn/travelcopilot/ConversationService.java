@@ -23,7 +23,7 @@ public class ConversationService {
     private final TripService trips;
     private final TransactionTemplate transaction;
     private final ExecutionHooks hooks;
-    private final ContextCache contextCache = new ContextCache(java.time.Clock.systemUTC());
+    private final ConversationContextCache contextCache;
 
     public ConversationService(
             ConversationRepository repository,
@@ -31,13 +31,15 @@ public class ConversationService {
             DraftPolicy policy,
             TripService trips,
             TransactionTemplate transaction,
-            ExecutionHooks hooks) {
+            ExecutionHooks hooks,
+            ConversationContextCache contextCache) {
         this.repository = repository;
         this.extractor = extractor;
         this.policy = policy;
         this.trips = trips;
         this.transaction = transaction;
         this.hooks = hooks;
+        this.contextCache = contextCache;
     }
 
     public List<Summary> list(Actor actor, int page) {

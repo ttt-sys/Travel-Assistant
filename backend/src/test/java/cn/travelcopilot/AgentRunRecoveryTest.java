@@ -42,6 +42,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
         })
 class AgentRunRecoveryTest {
     @Autowired ExecutionHooks hooks;
+    @Autowired ToolResultStore resultStore;
     @Autowired AgentRunRepository repository;
     @Autowired TripService trips;
     @Autowired AuthService auth;
@@ -315,6 +316,7 @@ class AgentRunRecoveryTest {
                         registry,
                         transaction,
                         hooks,
+                        resultStore,
                         "DEMO",
                         maxSteps,
                         maxDecisions,

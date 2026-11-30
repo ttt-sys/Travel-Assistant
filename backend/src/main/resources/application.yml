@@ -2,6 +2,15 @@ server:
   address: 127.0.0.1
   port: ${PORT:8096}
 spring:
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:16379}
+      password: ${REDIS_PASSWORD:}
+      connect-timeout: 300ms
+      timeout: 300ms
+      repositories:
+        enabled: false
   task:
     scheduling:
       pool:
@@ -20,6 +29,17 @@ spring:
       max-file-size: 5MB
       max-request-size: 6MB
 travel:
+  context:
+    redis-enabled: ${CONTEXT_REDIS_ENABLED:false}
+  tool-results:
+    mode: ${TOOL_RESULT_STORE:LOCAL}
+    directory: ${TOOL_RESULT_DIRECTORY:./data/tool-results}
+    inline-limit-bytes: ${TOOL_RESULT_INLINE_LIMIT_BYTES:4096}
+    endpoint: ${TOOL_RESULT_S3_ENDPOINT:}
+    access-key: ${TOOL_RESULT_S3_ACCESS_KEY:}
+    secret-key: ${TOOL_RESULT_S3_SECRET_KEY:}
+    bucket: ${TOOL_RESULT_S3_BUCKET:travel-tool-results}
+    create-bucket: ${TOOL_RESULT_S3_CREATE_BUCKET:false}
   supplier:
     url: ${SUPPLIER_URL:http://127.0.0.1:8097}
   fulfillment:

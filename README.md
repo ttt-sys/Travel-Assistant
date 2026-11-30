@@ -69,7 +69,7 @@ powershell -File .\scripts\stop.ps1
 - 规划：无密钥规则演示 + OpenAI-compatible Chat Completions 结构化模型推荐适配器。
 - 测试：JUnit 5、MockMvc、H2及真实MySQL事务集成、本地 HTTP 模型契约替身。
 
-当前是多组织本地实践项目。报销附件已实现私有上传下载和权限校验；未实现真实出票、支付、发票OCR/验真、企业SSO、MCP/A2A、向量检索或分布式任务平台。Redis与对象存储仅交付开发部署配置，本机未运行容器。供应商为独立Node模拟服务，订单保存在 `.run/supplier-state.json`，请与数据库一起备份。
+当前是多组织本地实践项目。报销附件已实现私有上传下载和权限校验；未实现真实出票、支付、发票OCR/验真、企业SSO、MCP/A2A、向量检索或分布式任务平台。Redis用于可降级的上下文缓存，大工具结果可外置到私有LOCAL/MinIO对象；[存储启动与恢复说明](docs/STORAGE.md)包含配置和验证命令。供应商为独立Node模拟服务，订单保存在 `.run/supplier-state.json`，请与数据库和私有对象一起备份。
 
 此项目根据简历描述的业务方向独立实现，没有对方源码，不声称复原其内部架构、性能指标或生产经历。
 

@@ -32,12 +32,14 @@ public final class ConversationContext {
                         .mapToInt(turn -> turn.userContent().length() + turn.reply().length())
                         .sum();
         int omitted = history.size() - retained.size();
-        String summary =
-                omitted == 0
-                        ? ""
-                        : "已压缩前"
-                                + omitted
-                                + "轮。历史修改的最终结果以当前结构化草稿为准；未知或已清空字段仍未知。历史未明确写入草稿的要求需再次询问，不推断批准或订单状态。";
-        return new Window(List.copyOf(retained), original, chars, omitted, summary);
+        return new Window(List.copyOf(retained), original, chars, omitted, summary(omitted));
+    }
+
+    static String summary(int omitted) {
+        return omitted == 0
+                ? ""
+                : "已压缩前"
+                        + omitted
+                        + "轮。历史修改的最终结果以当前结构化草稿为准；未知或已清空字段仍未知。历史未明确写入草稿的要求需再次询问，不推断批准或订单状态。";
     }
 }

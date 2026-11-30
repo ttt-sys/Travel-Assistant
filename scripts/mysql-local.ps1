@@ -58,8 +58,12 @@ $process=Start-Process -FilePath $mysqld -ArgumentList $mysqlArguments -WindowSt
 Save-ProcessRecord 'mysql' $process $mysqld
 $ready=$false
 for($attempt=0;$attempt -lt 40;$attempt++) {
-    & $mysqladmin "--defaults-file=$clientConfig" ping 2>$null | Out-Null
-    if($LASTEXITCODE -eq 0) { $ready=$true;break }
+    # Windows PowerShell 5.1将尚未就绪时的原生stderr提升为RemoteException；只在就绪轮询内处理。
+    try {
+        & $mysqladmin "--defaults-file=$clientConfig" ping 2>$null | Out-Null
+        $pingReady = $LASTEXITCODE -eq 0
+    } catch [System.Management.Automation.RemoteException] { $pingReady = $false }
+    if($pingReady) { $ready=$true;break }
     if($process.HasExited) { break }
     Start-Sleep -Milliseconds 500
 }

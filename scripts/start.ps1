@@ -1,5 +1,9 @@
-﻿param([switch] $Build, [ValidateSet('Demo','MySQL','')] [string] $Database = '')
+﻿param([switch] $Build, [ValidateSet('Demo','MySQL','')] [string] $Database = '', [switch] $WithStorage)
 . "$PSScriptRoot/common.ps1"
+if ($WithStorage) {
+    & "$PSScriptRoot/storage-local.ps1" -Action start
+    & "$PSScriptRoot/storage-local.ps1" -Action env
+}
 $modeFile = Join-Path $RunDirectory 'database-mode.txt'
 if (-not $Database) {
     $Database = if (Test-Path -LiteralPath $modeFile) { (Get-Content -Raw -LiteralPath $modeFile).Trim() } else { 'Demo' }

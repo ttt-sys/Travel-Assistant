@@ -7,6 +7,8 @@ import cn.travelcopilot.AgentToolRegistry.ToolCall;
 import cn.travelcopilot.AgentToolRegistry.ToolResult;
 import cn.travelcopilot.Models.*;
 
+import com.fasterxml.jackson.databind.JsonNode;
+
 import jakarta.annotation.PreDestroy;
 
 import org.slf4j.Logger;
@@ -18,6 +20,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.*;
@@ -34,6 +37,7 @@ public class AgentRunService {
     private final AgentToolRegistry tools;
     private final TransactionTemplate transaction;
     private final ExecutionHooks hooks;
+    private final ToolResultStore resultStore;
     private final String aiMode;
     private final int maxSteps;
     private final int maxDecisions;
@@ -57,6 +61,7 @@ public class AgentRunService {
             AgentToolRegistry tools,
             TransactionTemplate transaction,
             ExecutionHooks hooks,
+            ToolResultStore resultStore,
             @Value("${travel.ai.mode:DEMO}") String aiMode,
             @Value("${travel.agent.max-steps:8}") int maxSteps,
             @Value("${travel.agent.max-decisions:18}") int maxDecisions,
@@ -68,6 +73,7 @@ public class AgentRunService {
         this.tools = tools;
         this.transaction = transaction;
         this.hooks = hooks;
+        this.resultStore = resultStore;
         this.aiMode = aiMode;
         require(
                 maxSteps >= 1
@@ -151,6 +157,14 @@ public class AgentRunService {
         TripService.role(actor, Role.EMPLOYEE);
         trips.get(actor, tripId);
         return repository.list(actor, tripId);
+    }
+
+    /** 按需读取本人成功工具结果；先查组织/用户范围，存储缺失或校验失败时明确报错，不重跑工具。 */
+    public JsonNode result(Actor actor, String id, String toolName) {
+        TripService.role(actor, Role.EMPLOYEE);
+        Checkpoint run = repository.get(actor, id, false);
+        require(run.results.containsKey(toolName), 404, "NOT_FOUND", "成功工具结果不存在或不可见");
+        return resultStore.read(run, toolName, run.results.get(toolName));
     }
 
     /** 从 after 的下一条开始补发，未来游标拒绝；事件内容与检查点同事务持久化。 */
@@ -252,7 +266,18 @@ public class AgentRunService {
     /** 每次调度最多处理一个工具；包内入口便于测试用明确检查点控制并发，不依赖随机等待。 */
     void tick() {
         for (String id : repository.due(System.currentTimeMillis())) {
-            ClaimedStep claimed = transaction.execute(tx -> claim(id));
+            Lease observed = repository.readInternal(id);
+            if (observed == null) continue;
+            Map<String, JsonNode> results;
+            try {
+                // 外部对象读取不占用数据库锁；身份重新解析，缓存/对象引用不授予任务执行权。
+                auth.taskActor(observed.checkpoint().organizationId, observed.checkpoint().ownerId);
+                results = resultStore.resolve(observed.checkpoint());
+            } catch (BusinessException failure) {
+                failObserved(observed, failure);
+                continue;
+            }
+            ClaimedStep claimed = transaction.execute(tx -> claim(id, observed, results));
             if (claimed != null) {
                 execute(claimed);
                 return;
@@ -260,9 +285,27 @@ public class AgentRunService {
         }
     }
 
-    private ClaimedStep claim(String id) {
+    private void failObserved(Lease observed, BusinessException failure) {
+        transaction.executeWithoutResult(
+                tx -> {
+                    Lease current = repository.lockInternal(observed.checkpoint().id);
+                    if (sameObservation(current, observed))
+                        fail(current.checkpoint(), failure.code, failure.getMessage());
+                });
+    }
+
+    private boolean sameObservation(Lease current, Lease observed) {
+        return current != null
+                && current.untilMillis() <= System.currentTimeMillis()
+                && (current.checkpoint().status == RunStatus.QUEUED
+                        || current.checkpoint().status == RunStatus.RUNNING)
+                && current.checkpoint().lastEventSequence == observed.checkpoint().lastEventSequence
+                && Objects.equals(current.token(), observed.token());
+    }
+
+    private ClaimedStep claim(String id, Lease observed, Map<String, JsonNode> resolvedResults) {
         Lease lease = repository.lockInternal(id);
-        if (lease == null || lease.untilMillis() > System.currentTimeMillis()) return null;
+        if (!sameObservation(lease, observed)) return null;
         Checkpoint run = lease.checkpoint();
         if (run.status != RunStatus.QUEUED && run.status != RunStatus.RUNNING) return null;
         try {
@@ -286,9 +329,9 @@ public class AgentRunService {
                     "TASK_DECISION_LIMIT",
                     "任务已达到决策次数上限");
             run.decisionCount++;
-            ToolCall call = tools.nextCall(run.request, run.results);
+            ToolCall call = tools.nextCall(run.request, resolvedResults);
             if (call == null) {
-                run.plans = tools.plans(run.results);
+                run.plans = tools.plans(resolvedResults);
                 require(!run.plans.isEmpty(), 422, "NO_PLANS", "没有可用候选方案");
                 run.status = RunStatus.WAITING_USER;
                 repository.event(run, "WAITING_USER", "候选方案已生成，等待本人确认保存");
@@ -310,7 +353,7 @@ public class AgentRunService {
             repository.event(run, "TOOL_STARTED", "开始执行工具：" + call.name());
             String token = UUID.randomUUID().toString();
             repository.save(run, token, System.currentTimeMillis() + LEASE_MILLIS);
-            return new ClaimedStep(run, token, actor, call);
+            return new ClaimedStep(run, token, actor, call, resolvedResults);
         } catch (BusinessException ex) {
             fail(run, ex.code, ex.getMessage());
             return null;
@@ -325,13 +368,21 @@ public class AgentRunService {
         try {
             future =
                     executor.submit(
-                            () ->
-                                    tools.execute(
-                                            claimed.actor(),
-                                            claimed.run().tripId,
-                                            claimed.run().request,
-                                            claimed.call(),
-                                            claimed.run().results));
+                            () -> {
+                                ToolResult result =
+                                        tools.execute(
+                                                claimed.actor(),
+                                                claimed.run().tripId,
+                                                claimed.run().request,
+                                                claimed.call(),
+                                                claimed.resolvedResults());
+                                return new ToolResult(
+                                        resultStore.persist(
+                                                claimed.run(),
+                                                claimed.call().name(),
+                                                result.data()),
+                                        result.summary());
+                            });
             long remainingMillis =
                     Math.max(
                             1,
@@ -466,5 +517,10 @@ public class AgentRunService {
         executor.shutdownNow();
     }
 
-    private record ClaimedStep(Checkpoint run, String token, Actor actor, ToolCall call) {}
+    private record ClaimedStep(
+            Checkpoint run,
+            String token,
+            Actor actor,
+            ToolCall call,
+            Map<String, JsonNode> resolvedResults) {}
 }

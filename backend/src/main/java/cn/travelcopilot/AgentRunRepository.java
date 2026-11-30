@@ -129,10 +129,19 @@ public class AgentRunRepository {
     }
 
     Lease lockInternal(String id) {
+        return readInternal(id, true);
+    }
+
+    /** 调度预读不持有行锁，便于事务外读取私有对象；提交前必须重新加锁核对事件序号与租约。 */
+    Lease readInternal(String id) {
+        return readInternal(id, false);
+    }
+
+    private Lease readInternal(String id, boolean lock) {
         var rows =
                 jdbc.query(
                         "SELECT snapshot_json,lease_token,lease_until_ms FROM agent_run WHERE id=?"
-                                + " FOR UPDATE",
+                                + (lock ? " FOR UPDATE" : ""),
                         (rs, row) ->
                                 new Lease(
                                         codec.read(rs.getString(1), Checkpoint.class),
