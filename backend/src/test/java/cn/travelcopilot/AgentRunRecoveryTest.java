@@ -43,6 +43,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 class AgentRunRecoveryTest {
     @Autowired ExecutionHooks hooks;
     @Autowired ToolResultStore resultStore;
+    @Autowired CapabilityGovernance capabilities;
     @Autowired AgentRunRepository repository;
     @Autowired TripService trips;
     @Autowired AuthService auth;
@@ -157,7 +158,8 @@ class AgentRunRecoveryTest {
                                     invocation.getArgument(1),
                                     invocation.getArgument(2),
                                     invocation.getArgument(3),
-                                    invocation.getArgument(4));
+                                    invocation.getArgument(4),
+                                    invocation.getArgument(5));
                         })
                 .when(boundary)
                 .execute(
@@ -165,7 +167,8 @@ class AgentRunRecoveryTest {
                         anyString(),
                         any(TripInput.class),
                         any(ToolCall.class),
-                        anyMap());
+                        anyMap(),
+                        anyString());
         service.tick();
         RunView failed = service.get(actor, run.id());
         assertThat(failed.status()).isEqualTo(RunStatus.FAILED);
@@ -236,7 +239,8 @@ class AgentRunRecoveryTest {
                         anyString(),
                         any(TripInput.class),
                         any(ToolCall.class),
-                        anyMap());
+                        anyMap(),
+                        anyString());
         var service = service(boundary, repository, 8, 18, 100);
         RunView run = start(service);
         service.tick();
@@ -317,6 +321,7 @@ class AgentRunRecoveryTest {
                         transaction,
                         hooks,
                         resultStore,
+                        capabilities,
                         "DEMO",
                         maxSteps,
                         maxDecisions,
@@ -372,7 +377,8 @@ class AgentRunRecoveryTest {
                                     invocation.getArgument(1),
                                     invocation.getArgument(2),
                                     invocation.getArgument(3),
-                                    invocation.getArgument(4));
+                                    invocation.getArgument(4),
+                                    invocation.getArgument(5));
                         })
                 .when(boundary)
                 .execute(
@@ -380,6 +386,7 @@ class AgentRunRecoveryTest {
                         anyString(),
                         any(TripInput.class),
                         any(ToolCall.class),
-                        anyMap());
+                        anyMap(),
+                        anyString());
     }
 }

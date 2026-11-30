@@ -45,11 +45,15 @@ function quote(input) {
   return offers.map((offer) => {
     let unit, quantity
     if (offer.kind === 'TRANSPORT') {
-      const match = legacy
+      const flight = !legacy && /^flight-([012])-(?:out|back)$/.exec(offer.id)
+      const rail = legacy
         ? /^rail-(?:out|back)-([01])$/.exec(offer.id)
         : /^rail-([012])-(?:out|back)$/.exec(offer.id)
+      const match = flight || rail
       if (!match) fail(400, 'Unsupported transport')
-      unit = (nearby ? 12000 : 58000) + (legacy ? 0 : Number(match[1]) * 1500)
+      // 供应商独立核价，只识别三档模拟经济舱产品，不接受客户端传入的价格。
+      unit =
+        (nearby ? 12000 : 58000) + (flight ? 45000 : 0) + (legacy ? 0 : Number(match[1]) * 1500)
       quantity = 1
     } else {
       const match = /^hotel-([012])$/.exec(offer.id)

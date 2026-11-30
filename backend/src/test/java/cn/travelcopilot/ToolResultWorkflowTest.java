@@ -45,6 +45,7 @@ class ToolResultWorkflowTest {
     @Autowired AgentToolRegistry tools;
     @Autowired ExecutionHooks hooks;
     @Autowired ToolResultStore store;
+    @Autowired CapabilityGovernance capabilities;
     @Autowired TransactionTemplate transaction;
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
@@ -165,6 +166,7 @@ class ToolResultWorkflowTest {
                         transaction,
                         hooks,
                         customStore,
+                        capabilities,
                         "DEMO",
                         8,
                         18,

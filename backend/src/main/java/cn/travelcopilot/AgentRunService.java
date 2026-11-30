@@ -38,6 +38,7 @@ public class AgentRunService {
     private final TransactionTemplate transaction;
     private final ExecutionHooks hooks;
     private final ToolResultStore resultStore;
+    private final CapabilityGovernance capabilities;
     private final String aiMode;
     private final int maxSteps;
     private final int maxDecisions;
@@ -62,6 +63,7 @@ public class AgentRunService {
             TransactionTemplate transaction,
             ExecutionHooks hooks,
             ToolResultStore resultStore,
+            CapabilityGovernance capabilities,
             @Value("${travel.ai.mode:DEMO}") String aiMode,
             @Value("${travel.agent.max-steps:8}") int maxSteps,
             @Value("${travel.agent.max-decisions:18}") int maxDecisions,
@@ -74,6 +76,7 @@ public class AgentRunService {
         this.transaction = transaction;
         this.hooks = hooks;
         this.resultStore = resultStore;
+        this.capabilities = capabilities;
         this.aiMode = aiMode;
         require(
                 maxSteps >= 1
@@ -106,6 +109,11 @@ public class AgentRunService {
                 400,
                 "INVALID_INPUT",
                 "任务版本或请求标识不合法");
+        require(
+                java.util.Set.of("rail", "flight").contains(input.transportSkill()),
+                400,
+                "INVALID_SKILL",
+                "交通Skill不合法");
         try {
             return transaction.execute(tx -> createOrReplay(actor, tripId, input));
         } catch (DuplicateKeyException ex) {
@@ -119,13 +127,25 @@ public class AgentRunService {
         Checkpoint replay = repository.findRequest(actor, input.requestId());
         if (replay != null) {
             checkRequest(replay, tripId, input.version());
+            require(
+                    replay.transportSkill.equals(input.transportSkill()),
+                    409,
+                    "IDEMPOTENCY_CONFLICT",
+                    "相同请求不能改变交通Skill");
             return replay.view();
         }
         Trip trip = trips.get(actor, tripId);
         TripService.checkVersion(trip, input.version());
         TripService.state(trip, Status.DRAFT, Status.REJECTED);
+        capabilities.authorize(
+                actor, capabilities.planningIds(input.transportSkill(), trip.request));
         Checkpoint existing = repository.findVersion(actor, tripId, input.version());
         if (existing != null) {
+            require(
+                    existing.transportSkill.equals(input.transportSkill()),
+                    409,
+                    "SKILL_CONFLICT",
+                    "当前申请版本已有另一交通Skill任务，请编辑申请后重新规划");
             repository.bindRequest(existing, input.requestId());
             return existing.view();
         }
@@ -136,7 +156,9 @@ public class AgentRunService {
         run.tripId = tripId;
         run.tripVersion = input.version();
         run.requestId = input.requestId();
+        run.transportSkill = input.transportSkill();
         run.request = trip.request;
+        run.skills = capabilities.loadPlanning(actor, run.transportSkill, run.request);
         run.status = RunStatus.QUEUED;
         run.maxSteps = maxSteps;
         run.maxDecisions = maxDecisions;
@@ -245,6 +267,8 @@ public class AgentRunService {
                             409,
                             "TASK_STATE",
                             "请等待候选方案生成后再确认");
+                    capabilities.authorize(
+                            actor, capabilities.planningIds(run.transportSkill, run.request));
                     run.plans = selectedPlans(run, planIds);
                     Trip saved =
                             trips.saveAgentPlans(actor, run.tripId, run.tripVersion, run.plans);
@@ -329,7 +353,10 @@ public class AgentRunService {
                     "TASK_DECISION_LIMIT",
                     "任务已达到决策次数上限");
             run.decisionCount++;
-            ToolCall call = tools.nextCall(run.request, resolvedResults);
+            var capabilitySettings =
+                    capabilities.authorize(
+                            actor, capabilities.planningIds(run.transportSkill, run.request));
+            ToolCall call = tools.nextCall(run.request, resolvedResults, run.transportSkill);
             if (call == null) {
                 run.plans = tools.plans(resolvedResults);
                 require(!run.plans.isEmpty(), 422, "NO_PLANS", "没有可用候选方案");
@@ -338,6 +365,15 @@ public class AgentRunService {
                 repository.save(run, null, 0);
                 return null;
             }
+            if (run.skills.isEmpty())
+                run.skills = capabilities.loadPlanning(actor, run.transportSkill, run.request);
+            require(
+                    run.skills.stream()
+                            .flatMap(skill -> skill.manifest().tools().stream())
+                            .anyMatch(call.name()::equals),
+                    422,
+                    "TOOL_NOT_ALLOWED",
+                    "工具未在当前按需加载的Skill中声明");
             require(run.results.size() < run.maxSteps, 422, "TASK_STEP_LIMIT", "任务已达到工具步骤上限");
             run.status = RunStatus.RUNNING;
             RunStep step =
@@ -353,7 +389,7 @@ public class AgentRunService {
             repository.event(run, "TOOL_STARTED", "开始执行工具：" + call.name());
             String token = UUID.randomUUID().toString();
             repository.save(run, token, System.currentTimeMillis() + LEASE_MILLIS);
-            return new ClaimedStep(run, token, actor, call, resolvedResults);
+            return new ClaimedStep(run, token, actor, call, resolvedResults, capabilitySettings);
         } catch (BusinessException ex) {
             fail(run, ex.code, ex.getMessage());
             return null;
@@ -375,7 +411,8 @@ public class AgentRunService {
                                                 claimed.run().tripId,
                                                 claimed.run().request,
                                                 claimed.call(),
-                                                claimed.resolvedResults());
+                                                claimed.resolvedResults(),
+                                                claimed.run().transportSkill);
                                 return new ToolResult(
                                         resultStore.persist(
                                                 claimed.run(),
@@ -421,6 +458,12 @@ public class AgentRunService {
                     Lease lease = repository.lockInternal(claimed.run().id);
                     if (!ownsLease(lease, claimed.token())) return;
                     Checkpoint run = lease.checkpoint();
+                    try {
+                        capabilities.recheck(claimed.actor(), claimed.capabilitySettings());
+                    } catch (BusinessException disabled) {
+                        fail(run, disabled.code, disabled.getMessage());
+                        return;
+                    }
                     if (!Instant.now().isBefore(run.deadlineAt)) {
                         fail(run, "TASK_TIMEOUT", "本次任务执行时间已用尽，请恢复任务");
                         return;
@@ -522,5 +565,6 @@ public class AgentRunService {
             String token,
             Actor actor,
             ToolCall call,
-            Map<String, JsonNode> resolvedResults) {}
+            Map<String, JsonNode> resolvedResults,
+            List<CapabilityGovernance.Setting> capabilitySettings) {}
 }

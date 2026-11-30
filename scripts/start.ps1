@@ -1,5 +1,9 @@
-﻿param([switch] $Build, [ValidateSet('Demo','MySQL','')] [string] $Database = '', [switch] $WithStorage)
+﻿param([switch] $Build, [ValidateSet('Demo','MySQL','')] [string] $Database = '', [switch] $WithStorage, [switch] $WithMcp)
 . "$PSScriptRoot/common.ps1"
+if ($WithMcp) {
+    & "$PSScriptRoot/mcp-local.ps1" -Action start
+    & "$PSScriptRoot/mcp-local.ps1" -Action env
+}
 if ($WithStorage) {
     & "$PSScriptRoot/storage-local.ps1" -Action start
     & "$PSScriptRoot/storage-local.ps1" -Action env

@@ -16,6 +16,7 @@ const router = createRouter({
     { path: '/new', component: TripForm },
     { path: '/assistant', component: () => import('./ConversationView.vue') },
     { path: '/knowledge', component: () => import('./KnowledgeView.vue') },
+    { path: '/capabilities', component: () => import('./CapabilitiesView.vue') },
     { path: '/trips/:id/edit', component: TripForm },
     { path: '/trips/:id', component: TripDetail },
     { path: '/:pathMatch(.*)*', redirect: '/' },

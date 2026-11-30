@@ -19,6 +19,7 @@ Content-Type: application/json
 
 version：必填整数，>=0，必须是当前 DRAFT/REJECTED 申请版本。
 requestId：必填字符串，正则 [a-zA-Z0-9-]{1,36}，在组织+员工范围唯一。
+transportSkill：可选`rail`或`flight`，缺省`rail`。创建时按该交通类型及住宿夜数加载对应Skill。相同requestId改变交通类型返回409 IDEMPOTENCY_CONFLICT；同一申请版本切换交通类型返回409 SKILL_CONFLICT，需先编辑申请产生新版本。能力被管理员禁用时，新建、执行步骤或确认候选被拒绝；重新启用后可显式恢复任务。配置及辅助工具见[CAPABILITY_API.md](CAPABILITY_API.md)。
 成功：201，返回 RunView；幂等重放同样返回 201。
 相同 requestId + 申请 + 版本返回原任务；相同申请版本使用不同 requestId 也复用原任务，并记录请求键别名。
 同一 requestId 更换申请或版本返回 409 IDEMPOTENCY_CONFLICT。

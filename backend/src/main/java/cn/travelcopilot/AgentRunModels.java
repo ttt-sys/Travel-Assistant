@@ -31,7 +31,16 @@ public final class AgentRunModels {
     /** requestId 在组织、员工范围唯一；重试相同内容返回同一任务。 */
     public record StartInput(
             @NotNull @Min(0) Integer version,
-            @NotNull @Pattern(regexp = "[a-zA-Z0-9-]{1,36}") String requestId) {}
+            @NotNull @Pattern(regexp = "[a-zA-Z0-9-]{1,36}") String requestId,
+            @Pattern(regexp = "rail|flight") String transportSkill) {
+        public StartInput {
+            if (transportSkill == null) transportSkill = "rail";
+        }
+
+        public StartInput(Integer version, String requestId) {
+            this(version, requestId, "rail");
+        }
+    }
 
     /** 业务执行步骤，不含模型隐藏推理。时间采用 ISO-8601 UTC。 */
     public record RunStep(
@@ -75,6 +84,11 @@ public final class AgentRunModels {
         public String tripId;
         public int tripVersion;
         public String requestId;
+
+        /** 旧检查点缺省高铁；一个申请版本只允许一种交通Skill，换方案需编辑申请版本。 */
+        public String transportSkill = "rail";
+
+        public List<SkillCatalog.LoadedSkill> skills = List.of();
         public RunStatus status;
         public TripInput request;
         public int attempt = 1;

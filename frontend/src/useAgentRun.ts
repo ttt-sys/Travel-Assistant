@@ -158,11 +158,11 @@ export function useAgentRun(props: RunPanelProps, onSaved: () => void) {
   }
 
   /** 创建结果不确定时复用原 requestId；同标签页刷新后仍可安全重试。 */
-  async function startRun() {
+  async function startRun(transportSkill: 'rail' | 'flight' = 'rail') {
     if (!canStart.value || !user.value) return
     const tripId = props.tripId
     const version = props.tripVersion
-    const storageKey = `travel-run:${user.value.organizationId}:${user.value.id}:${tripId}:${version}`
+    const storageKey = `travel-run:${user.value.organizationId}:${user.value.id}:${tripId}:${version}:${transportSkill}`
     busy.value = 'create'
     error.value = ''
     try {
@@ -171,6 +171,7 @@ export function useAgentRun(props: RunPanelProps, onSaved: () => void) {
       const created = await api<AgentRun>(`/trips/${tripId}/agent-runs`, 'POST', {
         version,
         requestId,
+        transportSkill,
       })
       sessionStorage.removeItem(storageKey)
       if (disposed || tripId !== props.tripId) return

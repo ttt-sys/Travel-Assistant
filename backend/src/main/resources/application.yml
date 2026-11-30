@@ -29,6 +29,9 @@ spring:
       max-file-size: 5MB
       max-request-size: 6MB
 travel:
+  mcp:
+    weather-token: ${MCP_WEATHER_TOKEN:}
+    policy-token: ${MCP_POLICY_TOKEN:}
   context:
     redis-enabled: ${CONTEXT_REDIS_ENABLED:false}
   tool-results:

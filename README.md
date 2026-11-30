@@ -2,7 +2,7 @@
 
 Java + Vue 企业差旅工作台。已实现数据与组织权限、对话草稿、受控工具与持久化任务，已支持审批等待、独立模拟供应商、分项预订补偿、私有凭证、政策知识库、协作路由与受控重规划，以及显式出行偏好、有界上下文和调用记录。
 
-各阶段说明：[第1阶段](docs/PHASE1.md)、[第2阶段](docs/PHASE2.md)、[第3阶段](docs/PHASE3.md)、[第4阶段](docs/PHASE4.md)、[第5阶段](docs/PHASE5.md)、[第6阶段](docs/PHASE6.md)、[第7阶段核心功能及待补项](docs/PHASE7.md)。当前默认运行MySQL；保留H2轻量模式。模型继续演示模式，没有外部模型联调。
+各阶段说明：[第1阶段](docs/PHASE1.md)、[第2阶段](docs/PHASE2.md)、[第3阶段](docs/PHASE3.md)、[第4阶段](docs/PHASE4.md)、[第5阶段](docs/PHASE5.md)、[第6阶段](docs/PHASE6.md)、[第7阶段](docs/PHASE7.md)、[第8阶段：Skill与MCP](docs/PHASE8.md)。当前默认运行MySQL；保留H2轻量模式。模型继续演示模式，没有外部模型联调。
 
 **已实现**：员工申请 → 行程推荐 → 经理审批 → 模拟预订 → 费用登记 → 财务审核归档。包含审批退回、报销退回重提、预算拦截、预订超时查询和库存不足重试。
 
@@ -13,6 +13,9 @@ Java + Vue 企业差旅工作台。已实现数据与组织权限、对话草稿
 ```powershell
 # 已构建项目直接启动，服务在后台运行
 powershell -File .\scripts\start.ps1
+
+# 第8阶段完整演示：先在mcp目录执行npm ci安装独立服务依赖
+powershell -File .\scripts\start.ps1 -Database MySQL -WithStorage -WithMcp
 
 # 修改源码后重新构建并运行
 powershell -File .\scripts\stop.ps1
@@ -69,7 +72,7 @@ powershell -File .\scripts\stop.ps1
 - 规划：无密钥规则演示 + OpenAI-compatible Chat Completions 结构化模型推荐适配器。
 - 测试：JUnit 5、MockMvc、H2及真实MySQL事务集成、本地 HTTP 模型契约替身。
 
-当前是多组织本地实践项目。报销附件已实现私有上传下载和权限校验；未实现真实出票、支付、发票OCR/验真、企业SSO、MCP/A2A、向量检索或分布式任务平台。Redis用于可降级的上下文缓存，大工具结果可外置到私有LOCAL/MinIO对象；[存储启动与恢复说明](docs/STORAGE.md)包含配置和验证命令。供应商为独立Node模拟服务，订单保存在 `.run/supplier-state.json`，请与数据库和私有对象一起备份。
+当前是多组织本地实践项目。报销附件已实现私有上传下载和权限校验；未实现真实出票、支付、发票OCR/验真、企业SSO、A2A、向量数据库或分布式任务平台。第8阶段提供四类内置Skill，以及两个独立Node MCP服务（天气演示、授权制度片段检索），通过真实本机HTTP协议调用。Redis用于可降级的上下文缓存，大工具结果可外置到私有LOCAL/MinIO对象；[存储启动与恢复说明](docs/STORAGE.md)包含配置和验证命令。供应商为独立Node模拟服务，订单保存在 `.run/supplier-state.json`，请与数据库和私有对象一起备份。
 
 此项目根据简历描述的业务方向独立实现，没有对方源码，不声称复原其内部架构、性能指标或生产经历。
 

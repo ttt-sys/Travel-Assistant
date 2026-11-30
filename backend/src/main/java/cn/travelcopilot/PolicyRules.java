@@ -87,6 +87,8 @@ public class PolicyRules {
                             violations.add(
                                     "酒店每晚超过制度限额 " + KnowledgeService.money(hotelLimit) + " 元");
                         if ("TRANSPORT".equals(offer.kind())
+                                && !(offer.id().startsWith("flight-")
+                                        && offer.name().endsWith(" · 经济舱"))
                                 && (!offer.name().contains("二等座")
                                         && !("FIRST_CLASS".equals(railClass)
                                                 && offer.name().contains("一等座"))))

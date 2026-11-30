@@ -137,3 +137,7 @@ TripInput新增可选meetingLocation、departurePeriod、pricePreference，类�
 ## 第4阶段接口
 
 分项预订、审批等待和私有凭证接口见 [FULFILLMENT_API.md](FULFILLMENT_API.md)。新增 BOOKING_FAILED 表示失败项已完成补偿，不能提交报销。原总订单预订接口仅兼容旧流程，同批次存在分项任务时拒绝调用。
+
+## 第8阶段接口
+
+Skill清单、组织能力开关、MCP探测和本人申请辅助查询见[CAPABILITY_API.md](CAPABILITY_API.md)。规划任务新增可选交通类型`transportSkill`，缺省高铁，支持模拟经济舱机票；机票报价也由独立供应商重新核价。

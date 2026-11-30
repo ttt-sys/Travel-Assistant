@@ -30,6 +30,46 @@ const input = {
   legacy: false,
 }
 async function main() {
+  const flightInput = {
+    ...input,
+    offers: [
+      { id: 'flight-2-out', kind: 'TRANSPORT', unitCents: 1 },
+      { id: 'flight-2-back', kind: 'TRANSPORT', unitCents: 1 },
+      { id: 'hotel-0', kind: 'HOTEL' },
+    ],
+  }
+  const flightQuotes = (await call('/quotes', flightInput)).quotes
+  assert.deepEqual(
+    flightQuotes.map((quote) => quote.amountCents),
+    [60000, 60000, 57600],
+  )
+  const flightKey = randomUUID()
+  const flightOrder = await call('/orders/create', {
+    organizationId,
+    key: flightKey,
+    quoteId: flightQuotes[0].quoteId,
+  })
+  assert.equal(flightOrder.status, 'CONFIRMED')
+  assert.equal(
+    (await call('/orders/query', { organizationId, key: flightKey })).orderNo,
+    flightOrder.orderNo,
+  )
+  assert.equal(
+    (await call('/orders/cancel', { organizationId, key: flightKey })).status,
+    'CANCELLED',
+  )
+  await call('/quotes', { ...flightInput, legacy: true }, 400)
+  await call(
+    '/quotes',
+    {
+      ...flightInput,
+      offers: [{ id: 'flight-business-out', kind: 'TRANSPORT' }, flightInput.offers[1]],
+    },
+    400,
+  )
+  console.log(
+    'PASS supplier flight: independent economy pricing, forged price ignored, order query/cancel, unknown product rejected',
+  )
   const quote = (await call('/quotes', input)).quotes[0]
   assert.equal(quote.amountCents, 12000)
   const key = randomUUID()

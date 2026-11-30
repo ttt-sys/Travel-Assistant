@@ -1,6 +1,7 @@
 backend/target/
 backend/data/
 frontend/node_modules/
+mcp/node_modules/
 frontend/dist/
 .tools/
 .run/

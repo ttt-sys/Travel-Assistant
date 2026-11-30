@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { ElMessageBox } from 'element-plus'
 import { Check, Clock, Close, Connection, MagicStick, Refresh } from '@element-plus/icons-vue'
 import { dateTime, money } from './types'
@@ -13,6 +13,7 @@ const props = defineProps<{
   disabled?: boolean
 }>()
 const emit = defineEmits<{ updated: []; busy: [value: boolean] }>()
+const transportSkill = ref<'rail' | 'flight'>('rail')
 const {
   runs,
   run,
@@ -89,13 +90,23 @@ async function confirmPlans() {
         <h2 id="run-panel-title">让每一步都有记录</h2>
         <p class="muted run-intro">演示决策 · 模拟报价 · 未调用大模型</p>
       </div>
+      <el-select
+        v-if="canPlan"
+        v-model="transportSkill"
+        aria-label="交通规划Skill"
+        :disabled="!canStart"
+        style="width: 155px"
+      >
+        <el-option label="高铁出行" value="rail" />
+        <el-option label="机票出行 · 演示" value="flight" />
+      </el-select>
       <el-button
         v-if="canPlan"
         type="primary"
         :icon="MagicStick"
         :disabled="!canStart"
         :loading="busy === 'create'"
-        @click="startRun"
+        @click="startRun(transportSkill)"
       >
         {{ runs.length ? '新建规划任务' : '生成行程方案' }}
       </el-button>

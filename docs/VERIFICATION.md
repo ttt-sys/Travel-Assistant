@@ -189,3 +189,23 @@ DEMO 选择器没有调用外部大模型，工具确实在本地执行并持久
 证据：`.run/phase7-storage-h2.log`、`.run/phase7-storage-mysql.log`、`.run/phase7-storage-external.log`、`.run/phase7-storage-live.log`、`.run/phase7-storage-outage.log`、`.run/phase7-storage-restart-history.log`、`.run/phase7-storage-restart-final.log`、`.run/phase7-storage-idle.log`、`.run/phase7-storage-final-package.log`、`.run/phase7-storage-repackage.log`。开发前源码和MySQL备份在`.backups/phase7-storage-20261130/`，均不提交。
 
 启动与恢复见[STORAGE.md](STORAGE.md)。模型继续DEMO，没有验证真实模型摘要质量、Token收益或真实供应商；无引用对象自动清理与生产保留策略尚未实现。Docker部署未实测，本次使用本机独立进程。
+
+## 第8阶段 Skill / MCP 验证（2026-11-30）
+
+- H2全量220项、MySQL配置全量220项，均0失败、错误、跳过。在原199项基础上新增21项：能力工作流10项、外部结果边界4项、MCP HTTP客户端7项。总数包括纯逻辑、HTTP替身及独立H2迁移测试，不表示所有用例都访问MySQL。最后调整审计失败传播后，MySQL全量及H2针对性14项通过，最终打包成功。
+- 真实数据库用例覆盖机票候选与人工确认、按需加载交通/住宿、同版本交通冲突、禁用后停止与恢复、开关版本冲突、组织隔离及HTTP身份伪造。结果边界覆盖越权引用、伪造原文、异常分数、调用中撤回制度/更改能力，以及天气城市不匹配。
+- 客户端测试通过实际本机HTTP替身验证认证和协议头、未知命名空间、重复/未知工具、错误请求ID、错误协议版本、无效JSON、超大结果、工具失败、缺少结构化结果、完整/重复/不完整SSE及超时不自动重试。
+- 两个独立MCP服务的官方SDK协议测试4项通过：真实发现与调用、请求语料不跨调用保留、认证/Origin/协议头/工具拒绝、请求大小与额外身份字段拒绝。新MCP依赖锁定，安装审计结果0漏洞；这不构成持续安全保证。
+- Vue类型检查、生产构建及原有6项前端任务事件流场景通过。仍有既有共享包超过500kB的构建提示。
+- 实际Java→独立天气/制度MCP联调通过：工具发现、演示天气、带版本段落的制度引用、撤回后不再引用、越权404、工具越界422、禁用409、旧配置版本409、失败日志及跨组织日志隔离。
+- 机票完整HTTP闭环通过：受控任务5步、9套候选、本人确认、选择合规机票方案、人工审批等待、经理审批、独立供应商三项订单、私有PNG凭证、报销提交和财务归档。最终演示申请`517adf87-7da8-4bbc-8bed-f67a457f3f19`状态COMPLETED，version=10。
+- 联调发现独立供应商尚不识别flight产品，修复其产品白名单和独立核价后，供应商契约脚本及完整闭环通过。新增核验：客户端伪造单价仍按供应商价格核价、机票查询与撤销、未知机票产品及旧协议混用被拒绝；原幂等、组织隔离、库存耗尽、撤销释放和过期报价场景通过。
+- 实际停止天气和制度MCP：API返回503 MCP_UNAVAILABLE，记录FAILED，应用健康仍UP；浏览器显示“连接失败”和错误码，没有假成功。重新启动后两个服务探测成功。
+- 实际停止并重启应用、供应商、MySQL、Redis、MinIO与两个MCP进程：能力设置、调用记录、机票原订单号、已完成报销保留。第1–7阶段原验收脚本的历史持久化检查均通过，包含会话、任务检查点、审批冻结、订单、凭证、制度版本、父子任务、偏好/Hook与私有大工具结果。
+- 浏览器实际操作：员工按需查看机票Skill、检测两个MCP、天气/路线查询、制度引用；管理员确认取消、禁用和恢复。检查默认桌面与390×844手机的能力列表、辅助查询、调用记录和确认框，无水平溢出。手机机票选择→生成5步任务→确认保存候选通过，保留新草稿`b3d1f1f5-d1f1-494e-8043-4934546af7d6`供继续演示。相应浏览器操作期间未捕获控制台JS错误。
+- 页面验收中一次制度查询出现连接失败/超时，失败已展示并记录；后续HTTP制度调用和重启后探测通过。当时未采集底层异常类型，不声称已定位该次瞬时失败的原因，也不据此宣称生产稳定性。最终重启后HTTP首页200；追加浏览器空态复查遇到工具会话超时，未把该次空态视觉检查记为通过。
+- V11已应用于本机MySQL，V1–V10保持不变。PowerShell语法、UTF-8 BOM、Java格式和实际差异检查通过。备份`.backups/phase8-baseline-20261130/`及所有运行记录不提交。
+
+主要证据：`.run/phase8-build-final.log`、`.run/phase8-mysql.log`、`.run/phase8-package.log`、`.run/phase8-live.log`、`.run/phase8-supplier.log`、`.run/phase8-offline.log`、`.run/phase8-restart.log`、`.run/phase8-persistence.log`、`.run/phase8-history.log`、`.run/capability-verification.json`。复现入口：`scripts/verify-capabilities.mjs`、`scripts/test-supplier.mjs`、`mcp/server.test.mjs`。
+
+边界：真实MCP协议连接，业务数据/报价/天气仍为DEMO；制度MCP为词项检索，未接入真实模型、真实OTA、OAuth/PKCE、地图导航、签证、沙箱或A2A。当前完成的是第8阶段的本地演示范围，后续阶段见原实施计划。

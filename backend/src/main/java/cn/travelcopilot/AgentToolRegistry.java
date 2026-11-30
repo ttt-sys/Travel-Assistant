@@ -80,12 +80,18 @@ public class AgentToolRegistry {
      * <p>这是确定性演示策略而非模型决策。当申请为零晚住宿时跳过酒店查询。检查点中的结构损坏会 明确失败，不将损坏结果当作已经完成。
      */
     public ToolCall nextCall(TripInput request, Map<String, JsonNode> results) {
+        return nextCall(request, results, "rail");
+    }
+
+    /** 交通Skill由服务端任务快照固定，不能由工具参数覆盖。 */
+    public ToolCall nextCall(
+            TripInput request, Map<String, JsonNode> results, String transportSkill) {
         if (!results.containsKey("get_application")) return call("get_application", request);
         ApplicationSummary application = application(results, request);
         if (!results.containsKey("read_policy")) return call("read_policy", request);
         policy(results);
         if (!results.containsKey("search_transport")) return call("search_transport", request);
-        transport(results, request);
+        transport(results, request, transportSkill);
         if (application.nights() > 0 && !results.containsKey("search_hotels")) {
             return call("search_hotels", request);
         }
@@ -107,6 +113,22 @@ public class AgentToolRegistry {
             TripInput request,
             ToolCall call,
             Map<String, JsonNode> results) {
+        return execute(actor, tripId, request, call, results, "rail");
+    }
+
+    /** 按任务选定的交通Skill执行；同一白名单协议支持高铁或经济舱模拟报价。 */
+    public ToolResult execute(
+            Actor actor,
+            String tripId,
+            TripInput request,
+            ToolCall call,
+            Map<String, JsonNode> results,
+            String transportSkill) {
+        require(
+                Set.of("rail", "flight").contains(transportSkill),
+                422,
+                "TOOL_NOT_ALLOWED",
+                "交通Skill不合法");
         require(
                 call != null && call.name() != null && TOOL_NAMES.contains(call.name()),
                 422,
@@ -135,9 +157,13 @@ public class AgentToolRegistry {
                             new Policy("CNY", HOTEL_LIMIT_CENTS, "SECOND_CLASS"),
                             "已读取基础演示差标；保存、选择和提交时按组织现行制度复核");
             case "search_transport" ->
-                    result(new TransportQuotes(transportOptions(request)), "已查到 3 组模拟往返交通报价");
+                    result(
+                            new TransportQuotes(transportOptions(request, transportSkill)),
+                            "已查到 3 组模拟往返"
+                                    + ("flight".equals(transportSkill) ? "经济舱机票" : "高铁")
+                                    + "报价");
             case "search_hotels" -> searchHotels(request);
-            case "calculate_budget" -> calculateBudget(request, results);
+            case "calculate_budget" -> calculateBudget(request, results, transportSkill);
             default -> throw new IllegalStateException("Unregistered tool");
         };
     }
@@ -164,9 +190,10 @@ public class AgentToolRegistry {
         return result(new HotelQuotes(hotelOptions(request)), "已查到 3 组模拟酒店报价");
     }
 
-    private ToolResult calculateBudget(TripInput request, Map<String, JsonNode> results) {
+    private ToolResult calculateBudget(
+            TripInput request, Map<String, JsonNode> results, String transportSkill) {
         Policy policy = policy(results);
-        List<TransportOption> transport = transport(results, request);
+        List<TransportOption> transport = transport(results, request, transportSkill);
         List<Offer> hotels = nights(request) == 0 ? List.of() : hotels(results, request);
         List<Plan> plans = new ArrayList<>();
         for (TransportOption option : transport) {
@@ -208,7 +235,7 @@ public class AgentToolRegistry {
                 List.copyOf(violations));
     }
 
-    private List<TransportOption> transportOptions(TripInput request) {
+    private List<TransportOption> transportOptions(TripInput request, String transportSkill) {
         boolean nearby =
                 NEARBY_CITIES.containsAll(List.of(request.origin(), request.destination()));
         long baseCents = nearby ? 12000 : 58000;
@@ -221,13 +248,15 @@ public class AgentToolRegistry {
         List<TransportOption> options = new ArrayList<>();
         for (int index = 0; index < departureTimes.length; index++) {
             long priceCents = baseCents + index * 1500L;
-            String quoteId = "rail-" + index;
+            boolean flight = "flight".equals(transportSkill);
+            if (flight) priceCents = Math.addExact(priceCents, 45000);
+            String quoteId = transportSkill + "-" + index;
             List<Offer> offers =
                     List.of(
                             new Offer(
                                     quoteId + "-out",
                                     "TRANSPORT",
-                                    "模拟高铁去程 · 二等座",
+                                    flight ? "模拟机票去程 · 经济舱" : "模拟高铁去程 · 二等座",
                                     request.startDate()
                                             + " "
                                             + departureTimes[index]
@@ -241,7 +270,7 @@ public class AgentToolRegistry {
                             new Offer(
                                     quoteId + "-back",
                                     "TRANSPORT",
-                                    "模拟高铁返程 · 二等座",
+                                    flight ? "模拟机票返程 · 经济舱" : "模拟高铁返程 · 二等座",
                                     request.endDate()
                                             + " 19:00 · "
                                             + request.destination()
@@ -296,11 +325,12 @@ public class AgentToolRegistry {
         return policy;
     }
 
-    private List<TransportOption> transport(Map<String, JsonNode> results, TripInput request) {
+    private List<TransportOption> transport(
+            Map<String, JsonNode> results, TripInput request, String transportSkill) {
         TransportQuotes quotes = decode(results, "search_transport", TransportQuotes.class);
         // 本地模拟报价是确定性的；恢复时核对完整报价，防止损坏的检查点变成可信金额。
         require(
-                transportOptions(request).equals(quotes.options()),
+                transportOptions(request, transportSkill).equals(quotes.options()),
                 502,
                 "TOOL_RESULT_INVALID",
                 "交通报价检查点无效");

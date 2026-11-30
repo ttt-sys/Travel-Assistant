@@ -1,0 +1,52 @@
+[
+  {
+    "id": "rail",
+    "name": "高铁出行",
+    "version": "1.0.0",
+    "purpose": "查询模拟往返高铁并组合酒店预算",
+    "tools": [
+      "get_application",
+      "read_policy",
+      "search_transport",
+      "calculate_budget"
+    ],
+    "input": "本人申请、出发时段和预算",
+    "output": "等待本人确认的高铁候选方案",
+    "scope": "EMPLOYEE_OWN_TRIP"
+  },
+  {
+    "id": "flight",
+    "name": "机票出行",
+    "version": "1.0.0",
+    "purpose": "查询模拟经济舱往返机票并组合酒店预算",
+    "tools": [
+      "get_application",
+      "read_policy",
+      "search_transport",
+      "calculate_budget"
+    ],
+    "input": "本人申请、出发时段和预算",
+    "output": "等待本人确认的机票候选方案",
+    "scope": "EMPLOYEE_OWN_TRIP"
+  },
+  {
+    "id": "hotel",
+    "name": "酒店住宿",
+    "version": "1.0.0",
+    "purpose": "按入住日期查询模拟酒店，检索可见差旅制度",
+    "tools": ["search_hotels", "policy.search"],
+    "input": "本人申请的入住日期、目的地、制度问题",
+    "output": "酒店报价或带来源段落的制度检索结果",
+    "scope": "EMPLOYEE_OWN_TRIP"
+  },
+  {
+    "id": "map",
+    "name": "路线与天气",
+    "version": "1.0.0",
+    "purpose": "查看演示城市坐标与城市间直线距离，查询演示天气",
+    "tools": ["map.route", "weather.forecast"],
+    "input": "本人申请的出发城市、目的地和日期",
+    "output": "示意路线、直线公里数、明确标注DEMO的天气",
+    "scope": "EMPLOYEE_OWN_TRIP"
+  }
+]
