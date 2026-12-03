@@ -147,15 +147,14 @@ onBeforeUnmount(() => {
   <section class="runtime-page">
     <header class="runtime-heading">
       <div>
-        <p class="eyebrow teal">运行治理</p>
-        <h1>让任务有边界，让变更可追溯</h1>
+        <h1>运行治理</h1>
         <p class="muted">组织限额、模型预算与运行配置历史</p>
       </div>
       <el-button v-if="user?.role === 'ADMIN'" :disabled="busy" @click="load">刷新</el-button>
     </header>
     <nav v-if="user?.role === 'ADMIN'" class="runtime-actions" aria-label="运行治理功能">
-      <RouterLink to="/runtime/releases">统一发布包与回滚 →</RouterLink>
-      <RouterLink to="/runtime/metrics">查看全量运行指标 →</RouterLink>
+      <RouterLink to="/runtime/releases">统一发布包与回滚</RouterLink>
+      <RouterLink to="/runtime/metrics">查看全量运行指标</RouterLink>
     </nav>
     <el-alert
       v-if="user?.role !== 'ADMIN'"
@@ -170,7 +169,9 @@ onBeforeUnmount(() => {
       <template v-if="result && draft">
         <section class="runtime-budget">
           <div>
-            <span class="muted">{{ result.budget.day }} · 组织模型额度</span>
+            <span class="muted"
+              >组织模型额度 <time>{{ result.budget.day }}</time></span
+            >
             <p>
               <strong>{{ money(result.budget.accountedCents) }}</strong> /
               {{ money(result.budget.limitCents) }}
@@ -185,79 +186,85 @@ onBeforeUnmount(() => {
         <el-tabs v-model="tab">
           <el-tab-pane label="限额与版本" name="settings">
             <form class="runtime-form panel" @submit.prevent="save">
-              <h2>未结束任务上限</h2>
-              <p class="muted">
-                包含排队、执行和人工等待。调低限额不会终止已有任务；达到上限后拒绝新任务。
-              </p>
-              <div class="runtime-limit-head">
-                <span>任务类型</span><span>每人</span><span>每组织</span>
+              <div class="runtime-settings-grid">
+                <section class="runtime-settings-section">
+                  <h2>未结束任务上限</h2>
+                  <p class="muted">
+                    包含排队、执行和人工等待。调低限额不会终止已有任务；达到上限后拒绝新任务。
+                  </p>
+                  <div class="runtime-limit-head">
+                    <span>任务类型</span><span>每人</span><span>每组织</span>
+                  </div>
+                  <div v-for="kind in kinds" :key="kind.key" class="runtime-limit-row">
+                    <strong>{{ kind.label }}</strong
+                    ><el-input-number
+                      v-model="draft[kind.key].perUser"
+                      :min="1"
+                      :max="kind.max"
+                      :aria-label="`${kind.label}每人上限`"
+                      :disabled="busy || rollbackTarget !== null"
+                      controls-position="right"
+                    /><el-input-number
+                      v-model="draft[kind.key].perOrganization"
+                      :min="1"
+                      :max="1000"
+                      :aria-label="`${kind.label}组织上限`"
+                      :disabled="busy || rollbackTarget !== null"
+                      controls-position="right"
+                    />
+                  </div>
+                </section>
+                <section class="runtime-settings-section">
+                  <h2>模型预算</h2>
+                  <p class="muted">
+                    真实模型启用前需填写匹配的模型名称和供应商单价。预算为零会阻止真实模型调用。此处为估算控制，不是供应商账单。
+                  </p>
+                  <fieldset :disabled="busy || rollbackTarget !== null" class="runtime-fields">
+                    <label
+                      >模型名称<input
+                        v-model="draft.pricedModel"
+                        maxlength="100"
+                        placeholder="稍后配置真实模型"
+                    /></label>
+                    <label
+                      >每日预算（分）<input
+                        v-model.number="draft.dailyBudgetCents"
+                        type="number"
+                        min="0"
+                        max="1000000"
+                        step="1"
+                        required
+                    /></label>
+                    <label
+                      >输入单价（分 / 百万 Token）<input
+                        v-model.number="draft.inputCentsPerMillion"
+                        type="number"
+                        min="0"
+                        max="1000000"
+                        step="1"
+                        required
+                    /></label>
+                    <label
+                      >输出单价（分 / 百万 Token）<input
+                        v-model.number="draft.outputCentsPerMillion"
+                        type="number"
+                        min="0"
+                        max="1000000"
+                        step="1"
+                        required
+                    /></label>
+                    <label
+                      >单次输出 Token 上限<input
+                        v-model.number="draft.maxOutputTokens"
+                        type="number"
+                        min="128"
+                        max="4096"
+                        step="1"
+                        required
+                    /></label>
+                  </fieldset>
+                </section>
               </div>
-              <div v-for="kind in kinds" :key="kind.key" class="runtime-limit-row">
-                <strong>{{ kind.label }}</strong
-                ><el-input-number
-                  v-model="draft[kind.key].perUser"
-                  :min="1"
-                  :max="kind.max"
-                  :aria-label="`${kind.label}每人上限`"
-                  :disabled="busy || rollbackTarget !== null"
-                  controls-position="right"
-                /><el-input-number
-                  v-model="draft[kind.key].perOrganization"
-                  :min="1"
-                  :max="1000"
-                  :aria-label="`${kind.label}组织上限`"
-                  :disabled="busy || rollbackTarget !== null"
-                  controls-position="right"
-                />
-              </div>
-              <h2>模型预算</h2>
-              <p class="muted">
-                真实模型启用前需填写匹配的模型名称和供应商单价。预算为零会阻止真实模型调用。此处为估算控制，不是供应商账单。
-              </p>
-              <fieldset :disabled="busy || rollbackTarget !== null" class="runtime-fields">
-                <label
-                  >模型名称<input
-                    v-model="draft.pricedModel"
-                    maxlength="100"
-                    placeholder="稍后配置真实模型"
-                /></label>
-                <label
-                  >每日预算（分）<input
-                    v-model.number="draft.dailyBudgetCents"
-                    type="number"
-                    min="0"
-                    max="1000000"
-                    step="1"
-                    required
-                /></label>
-                <label
-                  >输入单价（分 / 百万 Token）<input
-                    v-model.number="draft.inputCentsPerMillion"
-                    type="number"
-                    min="0"
-                    max="1000000"
-                    step="1"
-                    required
-                /></label>
-                <label
-                  >输出单价（分 / 百万 Token）<input
-                    v-model.number="draft.outputCentsPerMillion"
-                    type="number"
-                    min="0"
-                    max="1000000"
-                    step="1"
-                    required
-                /></label>
-                <label
-                  >单次输出 Token 上限<input
-                    v-model.number="draft.maxOutputTokens"
-                    type="number"
-                    min="128"
-                    max="4096"
-                    step="1"
-                    required
-                /></label>
-              </fieldset>
               <el-alert
                 v-if="rollbackTarget !== null"
                 :title="`将复制 v${rollbackTarget} 的配置发布为新版本。当前表单修改不会提交。`"
@@ -282,11 +289,11 @@ onBeforeUnmount(() => {
               </div>
             </form>
             <section class="panel runtime-history">
-              <h2>配置历史 · 最近 30 次</h2>
+              <h2>配置历史（最近 30 次）</h2>
               <p v-if="!result.history.length" class="muted">尚未发布变更，正在使用初始配置。</p>
               <article v-for="item in result.history" :key="item.revision">
                 <div>
-                  <strong>v{{ item.revision }}</strong> ·
+                  <strong>v{{ item.revision }}</strong> /
                   {{
                     item.createdAtMs
                       ? dateTime(new Date(item.createdAtMs).toISOString())
@@ -297,10 +304,10 @@ onBeforeUnmount(() => {
                     >规划 {{ item.config.planning.perUser }}/{{
                       item.config.planning.perOrganization
                     }}
-                    · 协作 {{ item.config.coordination.perUser }}/{{
+                    / 协作 {{ item.config.coordination.perUser }}/{{
                       item.config.coordination.perOrganization
                     }}
-                    · 日预算 {{ money(item.config.dailyBudgetCents) }}</small
+                    / 日预算 {{ money(item.config.dailyBudgetCents) }}</small
                   >
                 </div>
                 <el-button
@@ -319,7 +326,7 @@ onBeforeUnmount(() => {
               </p>
               <p v-if="!result.admissions.length">暂无准入记录。新建任务后会显示在这里。</p>
               <article v-for="item in result.admissions" :key="item.id">
-                <strong>{{ item.kind }} · 配置 v{{ item.configRevision }}</strong
+                <strong>{{ item.kind }} / 配置 v{{ item.configRevision }}</strong
                 ><span>{{ dateTime(new Date(item.admittedAtMs).toISOString()) }}</span>
                 <dl>
                   <dt>任务</dt>
@@ -340,11 +347,11 @@ onBeforeUnmount(() => {
               </p>
               <p v-if="!result.calls.length">暂无模型调用记录。</p>
               <article v-for="item in result.calls" :key="item.id">
-                <strong>{{ item.operation }} · {{ item.status }}</strong>
+                <strong>{{ item.operation }} / {{ item.status }}</strong>
                 <p>
-                  预占 {{ money(item.reservedCents) }} · 估算
-                  {{ item.chargedCents === null ? '未知' : money(item.chargedCents) }} · 用量
-                  {{ item.promptTokens ?? '未知' }} / {{ item.completionTokens ?? '未知' }} Token ·
+                  预占 {{ money(item.reservedCents) }} / 估算
+                  {{ item.chargedCents === null ? '未知' : money(item.chargedCents) }} / 用量
+                  {{ item.promptTokens ?? '未知' }} / {{ item.completionTokens ?? '未知' }} Token /
                   {{ item.elapsedMs === null ? '耗时未知' : `${item.elapsedMs} ms` }}
                 </p>
                 <p v-if="item.errorCode" class="runtime-error">{{ item.errorCode }}</p>
@@ -367,7 +374,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .runtime-page {
-  max-width: 1060px;
+  max-width: 100%;
   margin: 0 auto;
 }
 .runtime-heading,
@@ -376,27 +383,27 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 20px;
+  gap: var(--space-ml);
 }
 .runtime-heading {
-  margin-bottom: 24px;
+  margin-bottom: var(--space-lg);
 }
 .runtime-heading h1 {
   font-size: 26px;
-  margin: 8px 0;
+  margin: var(--space-xs) 0;
 }
 .runtime-page :deep(.el-alert) {
-  margin-bottom: 16px;
+  margin-bottom: var(--space-md);
 }
 .runtime-budget {
-  padding: 20px 24px;
-  background: #e8f1ed;
-  border: 1px solid #c9dcd3;
+  padding: var(--space-ml) var(--space-lg);
+  background: var(--color-paper-3);
+  border: 0;
   border-radius: 8px;
-  margin: 20px 0;
+  margin: var(--space-ml) 0;
 }
 .runtime-budget p {
-  margin: 8px 0;
+  margin: var(--space-xs) 0;
   font-size: 13px;
   line-height: 1.7;
 }
@@ -406,27 +413,27 @@ onBeforeUnmount(() => {
 .runtime-form,
 .runtime-history,
 .runtime-records {
-  padding: 24px;
-  margin-bottom: 20px;
+  padding: var(--space-lg) 0;
+  margin-bottom: var(--space-lg);
 }
 h2 {
   font-size: 18px;
-  margin: 0 0 12px;
+  margin: 0 0 var(--space-sm);
 }
 .runtime-form h2:not(:first-child) {
-  margin-top: 30px;
+  margin-top: var(--space-lg);
 }
 .runtime-limit-head,
 .runtime-limit-row {
   display: grid;
-  grid-template-columns: 1fr 150px 150px;
-  gap: 18px;
+  grid-template-columns: minmax(0, 1fr) 100px 100px;
+  gap: var(--space-md);
   align-items: center;
-  padding: 12px 0;
-  border-bottom: 1px solid #e6ece9;
+  padding: var(--space-sm) 0;
+  border-bottom: 1px solid var(--color-selection);
 }
 .runtime-limit-head {
-  color: #62766d;
+  color: var(--color-muted);
   font-size: 13px;
 }
 .runtime-limit-row :deep(.el-input-number) {
@@ -437,32 +444,32 @@ h2 {
   padding: 0;
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 18px;
+  gap: var(--space-md);
 }
 label {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-xs);
   font-size: 13px;
-  color: #435c50;
+  color: var(--color-ink-2);
 }
 input {
   min-width: 0;
   width: 100%;
   box-sizing: border-box;
-  border: 1px solid #c8d6cf;
+  border: 1px solid var(--color-field-border);
   border-radius: 6px;
-  padding: 11px 12px;
+  padding: var(--space-sm) var(--space-sm);
   font: inherit;
-  color: #243d31;
-  background: white;
+  color: var(--color-ink);
+  background: var(--color-paper);
 }
 input:focus-visible {
-  outline: 2px solid #23735b;
+  outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
 .runtime-reason {
-  margin: 22px 0 16px;
+  margin: var(--space-lg) 0 var(--space-md);
 }
 .runtime-actions > a {
   display: inline-flex;
@@ -472,45 +479,45 @@ input:focus-visible {
 .runtime-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: var(--space-xs);
 }
 .runtime-history article,
 .runtime-records article {
-  padding: 18px 0;
-  border-bottom: 1px solid #e6ece9;
+  padding: var(--space-md) 0;
+  border-bottom: 1px solid var(--color-selection);
 }
 .runtime-history p {
-  margin: 8px 0;
+  margin: var(--space-xs) 0;
   overflow-wrap: anywhere;
 }
 .runtime-history small {
-  color: #62766d;
+  color: var(--color-muted);
 }
 .runtime-history > .el-button {
-  margin-top: 18px;
+  margin-top: var(--space-md);
 }
 .runtime-records article > span {
   display: block;
-  margin-top: 6px;
-  color: #62766d;
+  margin-top: var(--space-xs);
+  color: var(--color-muted);
   font-size: 12px;
 }
 dl {
   display: grid;
   grid-template-columns: 70px 1fr;
-  gap: 7px;
+  gap: var(--space-xs);
   font-size: 12px;
 }
 dt {
-  color: #62766d;
+  color: var(--color-muted);
 }
 dd {
   margin: 0;
   overflow-wrap: anywhere;
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-outlier);
 }
 .runtime-error {
-  color: #a54432;
+  color: var(--color-error);
 }
 @media (max-width: 640px) {
   .runtime-heading {
@@ -521,8 +528,8 @@ dd {
   }
   .runtime-budget {
     flex-wrap: wrap;
-    padding: 16px;
-    gap: 8px;
+    padding: var(--space-md);
+    gap: var(--space-xs);
   }
   .runtime-budget p {
     margin: 0;
@@ -530,19 +537,19 @@ dd {
   .runtime-form,
   .runtime-history,
   .runtime-records {
-    padding: 16px;
+    padding: var(--space-md);
   }
   .runtime-fields {
     grid-template-columns: 1fr;
   }
   .runtime-limit-head,
   .runtime-limit-row {
-    grid-template-columns: minmax(80px, 1fr) 85px 85px;
-    gap: 7px;
+    grid-template-columns: minmax(0, 1fr) 76px 76px;
+    gap: var(--space-xs);
     font-size: 12px;
   }
   .runtime-limit-row :deep(.el-input__wrapper) {
-    padding-left: 4px;
+    padding-left: var(--space-2xs);
   }
   .runtime-limit-row :deep(.el-input-number) {
     height: 46px;
@@ -558,7 +565,96 @@ dd {
     min-height: 44px;
   }
   .runtime-page :deep(.el-tabs__item) {
-    padding: 0 12px;
+    padding: 0 var(--space-sm);
+  }
+}
+.runtime-settings-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-xl);
+}
+.runtime-settings-section {
+  min-width: 0;
+}
+.runtime-form {
+  border-top: 1px solid var(--line);
+}
+.runtime-budget time {
+  margin-left: var(--space-sm);
+  font-size: var(--text-xs);
+}
+.runtime-budget strong {
+  font-variant-numeric: tabular-nums;
+}
+.runtime-actions > a {
+  padding: 0 var(--space-md);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--color-paper);
+  color: var(--accent);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+.runtime-actions > a:hover {
+  background: var(--color-selection);
+}
+.runtime-form .runtime-reason {
+  border-top: 1px solid var(--line);
+  padding-top: var(--space-lg);
+}
+.runtime-limit-head {
+  font-size: var(--text-xs);
+}
+.runtime-history {
+  border-top: 1px solid var(--line);
+}
+.runtime-history h2 {
+  margin-top: var(--space-sm);
+}
+@media (max-width: 1200px) {
+  .runtime-settings-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 640px) {
+  .runtime-form,
+  .runtime-history,
+  .runtime-records {
+    padding: var(--space-md) 0;
+  }
+  .runtime-limit-head,
+  .runtime-limit-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-sm);
+  }
+  .runtime-limit-head > span:first-child {
+    display: none;
+  }
+  .runtime-limit-row > strong {
+    grid-column: 1 / -1;
+  }
+  .runtime-limit-row :deep(.el-input-number) {
+    height: 44px;
+  }
+  .runtime-limit-row :deep(.el-input__wrapper) {
+    padding: 0 44px;
+  }
+  .runtime-limit-row :deep(.el-input-number__decrease),
+  .runtime-limit-row :deep(.el-input-number__increase) {
+    top: 0;
+    bottom: 0;
+    width: 44px;
+    height: 44px;
+    border: 1px solid var(--color-field-border);
+  }
+  .runtime-limit-row :deep(.el-input-number__decrease) {
+    left: 0;
+    right: auto;
+    border-radius: var(--radius-control) 0 0 var(--radius-control);
+  }
+  .runtime-limit-row :deep(.el-input-number__increase) {
+    right: 0;
+    border-radius: 0 var(--radius-control) var(--radius-control) 0;
   }
 }
 </style>

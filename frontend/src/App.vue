@@ -2,7 +2,18 @@
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElAlert, ElButton, ElIcon, ElInput, ElMessage, ElOption, ElSelect } from 'element-plus'
-import { Position, Tickets, SwitchButton, Right, CircleCheck } from '@element-plus/icons-vue'
+import {
+  Position,
+  Tickets,
+  SwitchButton,
+  Right,
+  CircleCheck,
+  ChatDotRound,
+  Reading,
+  Grid,
+  List,
+  Setting,
+} from '@element-plus/icons-vue'
 import { api, login, logout, user } from './api'
 import { roleNames, type Actor } from './types'
 
@@ -70,22 +81,22 @@ onMounted(async () => {
   <div v-if="checking" class="loading-screen" role="status">正在恢复工作台…</div>
   <div v-else-if="!user" class="login-layout">
     <section class="login-story">
-      <div class="brand">
-        <el-icon :size="25"><Position /></el-icon><span>行知差旅<small>TRAVEL COPILOT</small></span>
+      <div class="brand wordmark">
+        <el-icon :size="25" aria-hidden="true"><Position /></el-icon
+        ><span>行知差旅<small>Travel Copilot</small></span>
       </div>
       <div class="story-main">
-        <p class="eyebrow">让每一次出行，有据可循</p>
         <h1>从出发的想法，<br />到费用的归档。</h1>
         <p>在一个工作台里，完成行程规划、<br />预算审批、模拟预订与报销审核。</p>
+        <p class="story-caption">让每一次出行，有据可循</p>
         <div class="route-illustration">
           <span>申请出行</span><i></i><span>规划行程</span><i></i><span>完成归档</span>
         </div>
       </div>
-      <p class="story-foot">Java + Vue · 本地演示项目</p>
+      <p class="story-foot">Java + Vue / 本地演示项目</p>
     </section>
     <main class="login-main">
       <div class="login-box">
-        <p class="eyebrow teal">WORKSPACE</p>
         <h2>进入差旅工作台</h2>
         <p class="muted">选择演示身份，体验完整业务流程。</p>
         <label class="field-label" for="organization">所属组织</label>
@@ -141,14 +152,14 @@ onMounted(async () => {
     </main>
   </div>
   <div v-else class="app-shell">
-    <aside class="sidebar">
-      <RouterLink to="/" class="brand"
-        ><el-icon :size="24"><Position /></el-icon
-        ><span>行知差旅<small>TRAVEL COPILOT</small></span></RouterLink
+    <aside class="sidebar" aria-label="主导航">
+      <RouterLink to="/" class="brand wordmark"
+        ><el-icon :size="24" aria-hidden="true"><Position /></el-icon
+        ><span>行知差旅<small>Travel Copilot</small></span></RouterLink
       >
       <div class="nav-label">工作空间</div>
       <RouterLink to="/" class="nav-item"
-        ><el-icon><Tickets /></el-icon
+        ><el-icon aria-hidden="true"><Tickets /></el-icon
         >{{
           user.role === 'ADMIN'
             ? '组织管理'
@@ -160,20 +171,22 @@ onMounted(async () => {
         }}</RouterLink
       >
       <RouterLink v-if="user.role === 'EMPLOYEE'" to="/assistant" class="nav-item assistant-nav"
-        >对话式差旅助手</RouterLink
+        ><el-icon aria-hidden="true"><ChatDotRound /></el-icon>对话式差旅助手</RouterLink
       >
-      <RouterLink to="/knowledge" class="nav-item assistant-nav">差旅政策知识库</RouterLink>
+      <RouterLink to="/knowledge" class="nav-item assistant-nav"
+        ><el-icon aria-hidden="true"><Reading /></el-icon>差旅政策知识库</RouterLink
+      >
       <RouterLink
         v-if="['EMPLOYEE', 'ADMIN'].includes(user.role)"
         to="/capabilities"
         class="nav-item assistant-nav"
-        >差旅能力与工具</RouterLink
+        ><el-icon aria-hidden="true"><Grid /></el-icon>差旅能力与工具</RouterLink
       >
       <RouterLink v-if="user.role !== 'ADMIN'" to="/tasks" class="nav-item assistant-nav"
-        >任务中心</RouterLink
+        ><el-icon aria-hidden="true"><List /></el-icon>任务中心</RouterLink
       >
       <RouterLink v-if="user.role === 'ADMIN'" to="/runtime" class="nav-item assistant-nav"
-        >运行治理</RouterLink
+        ><el-icon aria-hidden="true"><Setting /></el-icon>运行治理</RouterLink
       >
       <div class="sidebar-guide">
         <el-icon><CircleCheck /></el-icon><strong>流程始终可追溯</strong>
@@ -194,10 +207,11 @@ onMounted(async () => {
       <header class="topbar">
         <div class="organization-context">
           <strong>{{ user.organizationName }}</strong>
-          <small>{{ user.departmentName }} · {{ roleNames[user.role] }}</small>
+          <small>{{ user.departmentName }} / {{ roleNames[user.role] }}</small>
         </div>
         <div class="environment">
-          <span class="status-dot"></span>{{ aiMode === 'LIVE' ? '真实模型模式' : '演示规划模式'
+          <el-icon aria-hidden="true"><CircleCheck /></el-icon
+          >{{ aiMode === 'LIVE' ? '真实模型模式' : '演示规划模式'
           }}<span class="divider">|</span>模拟供应商
         </div>
       </header>
@@ -218,58 +232,47 @@ onMounted(async () => {
 
 <style scoped>
 .sidebar .nav-item {
+  color: var(--ink);
   background: transparent;
-  color: #c5d9d3;
 }
+.sidebar .nav-item:hover {
+  background: var(--color-paper-3);
+}
+.sidebar .nav-item.router-link-active:not([href='#/']),
 .sidebar .nav-item.router-link-exact-active {
-  background: #285154;
-  color: #fff;
-}
-.sidebar .nav-item:focus-visible {
-  outline: 2px solid #c5d9d3;
-  outline-offset: 2px;
+  background: var(--color-selection);
+  color: var(--accent);
+  font-weight: 600;
 }
 .assistant-nav {
-  margin-top: 8px;
+  margin-top: var(--space-xs);
 }
 .mobile-workspace-nav {
   display: none;
 }
-@media (max-width: 760px) {
-  .topbar {
-    height: auto;
-    min-height: 66px;
-    flex-wrap: wrap;
-    gap: 12px;
-    padding: 12px 20px;
-  }
-  .organization-context {
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
-  .environment {
-    flex-shrink: 0;
-    white-space: nowrap;
-  }
+@media (max-width: 960px) {
   .mobile-workspace-nav {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
-    padding: 0 16px;
-    background: #fff;
+    gap: var(--space-2xs);
+    padding: var(--space-xs) var(--space-md);
+    background: var(--color-paper);
     border-bottom: 1px solid var(--line);
   }
   .mobile-workspace-nav a {
     display: inline-flex;
     align-items: center;
     min-height: 44px;
-    padding: 0 12px;
+    padding: 0 var(--space-sm);
     color: var(--muted);
-    font-size: 13px;
+    font-size: var(--text-sm);
+    border-radius: var(--radius-control);
+    white-space: nowrap;
   }
+  .mobile-workspace-nav a.router-link-active:not([href='#/']),
   .mobile-workspace-nav a.router-link-exact-active {
     color: var(--accent);
-    border-bottom: 2px solid var(--accent);
+    background: var(--color-selection);
   }
 }
 </style>

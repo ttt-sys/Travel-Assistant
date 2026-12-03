@@ -1,0 +1,85 @@
+/* Hallmark · accessible app foundations · v2.0.0 */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html,
+body {
+  overflow-x: clip;
+}
+html {
+  scrollbar-color: var(--color-field-border) var(--color-paper-2);
+}
+body {
+  margin: 0;
+  background: var(--color-paper-2);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: var(--text-md);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  caret-color: var(--accent);
+  font-synthesis: none;
+}
+::selection {
+  background: var(--color-selection);
+  color: var(--ink);
+}
+:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 3px;
+}
+h1,
+h2,
+h3 {
+  overflow-wrap: break-word;
+  min-width: 0;
+  text-wrap: balance;
+  font-family: var(--font-display);
+  line-height: 1.4;
+}
+p {
+  text-wrap: pretty;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+button:enabled:active,
+a:active {
+  opacity: 0.8;
+}
+button:disabled,
+input:disabled,
+textarea:disabled,
+fieldset:disabled input,
+.is-disabled {
+  cursor: not-allowed;
+}
+input:disabled,
+fieldset:disabled input,
+textarea:disabled {
+  background: var(--color-disabled-bg);
+  color: var(--color-disabled);
+}
+button[aria-busy='true'],
+.is-loading {
+  cursor: progress;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

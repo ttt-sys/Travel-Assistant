@@ -18,3 +18,6 @@ infra/.env
 
 # Maven tests invoked with -f from repository root
 /target/
+
+# Local Hallmark captures, audit reports and verification scratch files
+/.hallmark/
